@@ -2,7 +2,7 @@
 // Surf City <-> Hampstead route) into src/data/measured.json: median minutes
 // per day-of-week x hour, both directions, plus sample metadata. The
 // /best-time-to-leave page renders from this at build time. Dependency-free.
-import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -66,6 +66,19 @@ const data = {
   back,
 };
 
+const outPath = join(root, "src", "data", "measured.json");
+// Keep the previous generatedAt when nothing else changed, so a deduped poll
+// does not produce a commit that differs only by timestamp.
+if (existsSync(outPath)) {
+  try {
+    const prev = JSON.parse(readFileSync(outPath, "utf8"));
+    if (JSON.stringify({ ...prev, generatedAt: data.generatedAt }) === JSON.stringify(data)) {
+      data.generatedAt = prev.generatedAt;
+    }
+  } catch {
+    /* unreadable previous file: write a fresh one */
+  }
+}
 mkdirSync(join(root, "src", "data"), { recursive: true });
-writeFileSync(join(root, "src", "data", "measured.json"), JSON.stringify(data, null, 2));
+writeFileSync(outPath, JSON.stringify(data, null, 2));
 console.log(`wrote src/data/measured.json (${n} readings, ${firstAt} .. ${lastAt})`);

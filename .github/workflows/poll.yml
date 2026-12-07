@@ -41,5 +41,12 @@ jobs:
             echo 'no changes'
           else
             git commit -m "log: $(date -u +%FT%TZ)"
-            git push
+            for attempt in 1 2 3; do
+              git pull --rebase origin main && git push && exit 0
+              echo "push attempt $attempt failed"
+              git rebase --abort 2>/dev/null || true
+              sleep $((attempt * 5))
+            done
+            echo 'push failed after 3 attempts'
+            exit 1
           fi

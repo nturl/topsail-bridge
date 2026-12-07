@@ -14,10 +14,13 @@ export const TYPICAL_HOURS = Array.from({ length: 16 }, (_, i) => i + 6); // 6a.
 
 // Search Box API (not the old v5 geocoder): real POI/brand fuzzy matching
 // ("foodlion" -> Food Lion) with results ranked by distance from the island.
-export async function geocodeSearch(q: string, limit = 5): Promise<Place[]> {
+// Returns null when the lookup failed (no token, timeout, 429/5xx, bad body) so
+// callers can avoid caching a failure as "no results"; [] is a real empty answer.
+export async function geocodeSearch(q: string, limit = 5): Promise<Place[] | null> {
   // 1-2 character prefixes are never useful results, but each unique one is a
   // billable Search Box request; wait for a real query.
-  if (q.trim().length < 3 || !TOKEN) return [];
+  if (q.trim().length < 3) return [];
+  if (!TOKEN) return null;
   // Search is case-insensitive; normalizing keeps "Harris" and "harris" on one
   // cache entry instead of two billable requests.
   const query = q.trim().replace(/\s+/g, " ").toLowerCase();
@@ -28,10 +31,10 @@ export async function geocodeSearch(q: string, limit = 5): Promise<Place[]> {
   try {
     r = await fetch(url, { next: { revalidate: 86_400 }, signal: AbortSignal.timeout(5000) });
   } catch {
-    return [];
+    return null;
   }
-  if (!r.ok) return [];
-  const j = (await r.json().catch(() => ({}))) as {
+  if (!r.ok) return null;
+  const j = (await r.json().catch(() => null)) as {
     features?: Array<{
       properties?: {
         name?: string;
@@ -41,7 +44,8 @@ export async function geocodeSearch(q: string, limit = 5): Promise<Place[]> {
         coordinates?: { longitude?: number; latitude?: number };
       };
     }>;
-  };
+  } | null;
+  if (!j) return null;
   const out: Place[] = [];
   const seen = new Set<string>();
   for (const f of j.features ?? []) {
@@ -144,15 +148,28 @@ export function congestionOverlays(poly: string, congestion: string[]): string[]
 }
 
 const BRIDGE = { lng: -77.5463, lat: 34.4285 }; // Surf City high-rise bridge
+// Mapbox rejects Static Images URLs over ~8192 chars; stay under with margin.
+const MAX_STATIC_URL = 7600;
 export function staticMapUrl(poly: string, overlays: string[], o: LngLat, d: LngLat, dark: boolean): string {
   const style = dark ? "dark-v11" : "light-v11";
-  const path = `path-5+0ea5e9-0.9(${encodeURIComponent(poly)})`;
   const pins = [
     `pin-s+1e293b(${o.lng},${o.lat})`,
     `pin-l+ef4444(${BRIDGE.lng},${BRIDGE.lat})`,
     `pin-s+16a34a(${d.lng},${d.lat})`,
   ].join(",");
-  return `https://api.mapbox.com/styles/v1/mapbox/${style}/static/${[path, ...overlays, pins].join(",")}/auto/640x320@2x?padding=44&access_token=${TOKEN}`;
+  const full = decodePolyline(poly);
+  const build = (base: string, over: string[]) =>
+    `https://api.mapbox.com/styles/v1/mapbox/${style}/static/${[`path-5+0ea5e9-0.9(${encodeURIComponent(base)})`, ...over, pins].join(",")}/auto/640x320@2x?padding=44&access_token=${TOKEN}`;
+  // Long routes (Raleigh, Charlotte) overflow the limit with the raw polyline:
+  // thin the base line until it fits, then drop the overlays as a last resort.
+  let url = build(poly, overlays);
+  for (const over of [overlays, []]) {
+    for (const max of [400, 250, 150, 100, 60, 30]) {
+      if (url.length <= MAX_STATIC_URL) return url;
+      url = build(encodePolyline(thin(full, max)), over);
+    }
+  }
+  return url;
 }
 
 // --- typical-week generation for any route (predicted rhythm) ---
@@ -169,7 +186,6 @@ function nyParts(date: Date): Record<string, string> {
   for (const x of fmt.formatToParts(date)) if (x.type !== "literal") p[x.type] = x.value;
   return p;
 }
-const DOW: Record<string, number> = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
 
 async function predictAt(coords: string, departStr: string): Promise<number | null> {
   const url = `https://api.mapbox.com/directions/v5/mapbox/driving-traffic/${coords}?overview=false&access_token=${TOKEN}&depart_at=${encodeURIComponent(departStr)}`;
@@ -193,14 +209,16 @@ export async function generateTypical(o: LngLat, d: LngLat): Promise<Record<stri
   if (!TOKEN) return grid;
 
   const coords = `${o.lng},${o.lat};${d.lng},${d.lat}`;
-  const start = new Date();
+  const now = nyParts(new Date());
   const tasks: { dow: number; h: number; departStr: string }[] = [];
   for (let dayOffset = 1; dayOffset <= 7; dayOffset++) {
-    const dt = new Date(start.getTime() + dayOffset * 86_400_000);
-    const p = nyParts(dt);
-    const dow = DOW[p.weekday];
+    // Calendar arithmetic on the NY date at noon UTC: never add 24h, which can
+    // skip or repeat a day across a DST change.
+    const dt = new Date(Date.UTC(Number(now.year), Number(now.month) - 1, Number(now.day) + dayOffset, 12));
+    const dow = dt.getUTCDay();
+    const day = dt.toISOString().slice(0, 10);
     for (const h of SAMPLE_HOURS) {
-      tasks.push({ dow, h, departStr: `${p.year}-${p.month}-${p.day}T${String(h).padStart(2, "0")}:00` });
+      tasks.push({ dow, h, departStr: `${day}T${String(h).padStart(2, "0")}:00` });
     }
   }
   const BATCH = 10;

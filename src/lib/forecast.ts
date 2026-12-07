@@ -37,9 +37,10 @@ export function nyClock(date: Date): string {
 
 // A guaranteed off-peak time (tomorrow 5am, local) to anchor a free-flow baseline.
 function freeFlowDepartAt(): string {
-  const t = new Date(Date.now() + 24 * 60 * 60 * 1000);
-  const p = nyParts(t);
-  return `${p.year}-${p.month}-${p.day}T05:00`;
+  // Calendar step on the NY date at noon UTC; adding 24h can land in the past on fall-back day.
+  const p = nyParts(new Date());
+  const t = new Date(Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day) + 1, 12));
+  return `${t.toISOString().slice(0, 10)}T05:00`;
 }
 
 // One traffic-aware route lookup. departAt omitted => live conditions, shared

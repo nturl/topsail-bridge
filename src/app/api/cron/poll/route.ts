@@ -28,7 +28,8 @@ export async function GET(req: NextRequest) {
   try {
     const m = await fetch(MEASURED_URL, { cache: "no-store", signal: AbortSignal.timeout(8000) });
     if (m.ok) {
-      const lastAt = Date.parse(((await m.json()) as { lastAt?: string }).lastAt ?? "");
+      const body = (await m.json().catch(() => null)) as { lastAt?: string } | null;
+      const lastAt = Date.parse(body?.lastAt ?? "");
       if (Number.isFinite(lastAt) && Date.now() - lastAt < MIN_GAP_MS) {
         return reply({ status: "skipped", reason: "fresh", lastAt: new Date(lastAt).toISOString() });
       }

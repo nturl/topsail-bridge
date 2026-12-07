@@ -315,14 +315,14 @@ const NWS_HEADERS = { "User-Agent": "topsailtraffic.com", Accept: "application/g
 const NWS_ZONES = "NCZ106,NCZ199";
 const STORM_EVENT = /hurricane|tropical storm|storm surge|extreme wind|evacuation/i;
 
-async function getAlerts(): Promise<WeatherAlert[]> {
+async function getAlerts(): Promise<WeatherAlert[] | null> {
   try {
     const r = await fetch(`https://api.weather.gov/alerts/active?zone=${NWS_ZONES}`, {
       headers: NWS_HEADERS,
       next: { revalidate: 300 },
       signal: AbortSignal.timeout(4000),
     });
-    if (!r.ok) return [];
+    if (!r.ok) return null;
     type Props = Record<string, string | null> & { affectedZones?: string[] };
     const j = (await r.json()) as { features?: { properties: Props }[] };
     const now = Date.now() / 1000;
@@ -361,7 +361,7 @@ async function getAlerts(): Promise<WeatherAlert[]> {
       (a, b) => Number(b.storm) - Number(a.storm) || Number(b.warning) - Number(a.warning),
     );
   } catch {
-    return [];
+    return null;
   }
 }
 
@@ -450,13 +450,13 @@ function milesFromBridge(lat: number, lng: number): number {
 
 // Atlantic storms within ~600 miles: early enough to matter, far enough out
 // that a Gulf storm heading for Texas doesn't put a banner on the island.
-async function getStorms(): Promise<StormWatch[]> {
+async function getStorms(): Promise<StormWatch[] | null> {
   try {
     const r = await fetch("https://www.nhc.noaa.gov/CurrentStorms.json", {
       next: { revalidate: 900 },
       signal: AbortSignal.timeout(4000),
     });
-    if (!r.ok) return [];
+    if (!r.ok) return null;
     const j = (await r.json()) as {
       activeStorms?: {
         id: string;
@@ -478,7 +478,7 @@ async function getStorms(): Promise<StormWatch[]> {
       .filter((s) => s.miles <= 600)
       .sort((a, b) => a.miles - b.miles);
   } catch {
-    return [];
+    return null;
   }
 }
 
@@ -496,6 +496,8 @@ export async function GET() {
   const omitted = Math.max(0, (all?.length ?? 0) - incidents.length);
   // Both incident feeds down: tell the UI, and don't hold the gap for long.
   const incidentsDown = all == null;
+  // A failed NWS/NHC call must not be cached as "no warnings" for minutes.
+  const hazardsDown = alerts == null || storms == null;
   return NextResponse.json(
     {
       incidents,
@@ -503,16 +505,16 @@ export async function GET() {
       weather: ws.weather,
       sun: ws.sun,
       tides,
-      alerts,
+      alerts: alerts ?? [],
       beach,
-      storms,
+      storms: storms ?? [],
       incidentsDown,
       source: dnc ? "drivenc" : "wzdx",
     },
     {
       headers: {
         // A closure alert shouldn't sit behind a 15-minute-old cache entry.
-        "Cache-Control": incidentsDown
+        "Cache-Control": incidentsDown || hazardsDown
           ? "public, s-maxage=60"
           : "public, s-maxage=300, stale-while-revalidate=120",
       },
