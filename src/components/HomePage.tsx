@@ -31,10 +31,26 @@ type Direction = "out" | "back";
 // numbers instead of a setup screen.
 const DEFAULT_ROUTE: Route = { origin: DEFAULT_ORIGIN, dest: DEFAULT_DEST };
 
+function validPlace(p: unknown): p is Place {
+  const x = p as Partial<Place> | null | undefined;
+  return (
+    !!x &&
+    typeof x === "object" &&
+    typeof x.lng === "number" &&
+    Number.isFinite(x.lng) &&
+    typeof x.lat === "number" &&
+    Number.isFinite(x.lat) &&
+    typeof x.label === "string"
+  );
+}
+
 function loadRoute(): Route | null {
   try {
     const raw = localStorage.getItem(LS_KEY);
-    if (raw) return JSON.parse(raw) as Route;
+    if (raw) {
+      const r = JSON.parse(raw) as Route;
+      if (validPlace(r?.origin) && validPlace(r?.dest)) return r;
+    }
   } catch {
     /* ignore */
   }
@@ -68,6 +84,9 @@ export function HomePage({ typical }: { typical: string }) {
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
   const [offline, setOffline] = useState(false);
   const lastFetchRef = useRef(0);
+  const forecastReqRef = useRef(0);
+  const historyReqRef = useRef(0);
+  const historyFailedRef = useRef(false);
 
   useEffect(() => {
     setRoute(loadRoute());
@@ -117,6 +136,8 @@ export function HomePage({ typical }: { typical: string }) {
     const from = dir === "out" ? r.origin : r.dest;
     const to = dir === "out" ? r.dest : r.origin;
     lastFetchRef.current = Date.now();
+    // Only the latest request may touch state; slower earlier ones are dropped.
+    const id = ++forecastReqRef.current;
     setLoading(true);
     setError(null);
     try {
@@ -127,13 +148,16 @@ export function HomePage({ typical }: { typical: string }) {
       // The service worker answers from cache when the network fails and stamps
       // the copy; show its real age and the offline pill, never "updated now".
       const cachedAt = Number(res.headers.get("x-sw-cached-at")) || 0;
-      setForecast((await res.json()) as Forecast);
+      const data = (await res.json()) as Forecast;
+      if (id !== forecastReqRef.current) return;
+      setForecast(data);
       setUpdatedAt(cachedAt ? new Date(cachedAt) : new Date());
       setOffline(cachedAt > 0);
     } catch {
+      if (id !== forecastReqRef.current) return;
       setError("Couldn't load traffic right now. Try refresh.");
     } finally {
-      setLoading(false);
+      if (id === forecastReqRef.current) setLoading(false);
     }
   }, []);
 
@@ -141,7 +165,10 @@ export function HomePage({ typical }: { typical: string }) {
   const isDefault = !route;
 
   useEffect(() => {
-    if (hydrated) fetchForecast(active, direction);
+    if (!hydrated) return;
+    // A new route or direction must not show the old number under the new label.
+    setForecast(null);
+    fetchForecast(active, direction);
   }, [active, direction, hydrated, fetchForecast]);
 
   // The default route shares one CDN entry across every visitor, so a 2-minute
@@ -159,31 +186,42 @@ export function HomePage({ typical }: { typical: string }) {
 
   // Weekly history powers both the trip planner and the heatmap; fetch it once
   // per route + direction up here and share it.
-  useEffect(() => {
-    if (!hydrated) {
-      setHistory(null);
-      return;
-    }
-    const from = direction === "out" ? active.origin : active.dest;
-    const to = direction === "out" ? active.dest : active.origin;
-    let cancelled = false;
-    setHistory(null);
+  const fetchHistory = useCallback((r: Route, dir: Direction) => {
+    const from = dir === "out" ? r.origin : r.dest;
+    const to = dir === "out" ? r.dest : r.origin;
+    const id = ++historyReqRef.current;
+    historyFailedRef.current = false;
     fetch(`/api/history?o=${coordParam(from)}&d=${coordParam(to)}`)
-      .then((r) => r.json())
-      .then((j) => {
-        if (!cancelled) setHistory(j as HistoryData);
+      .then((res) => {
+        if (!res.ok) throw new Error("history");
+        return res.json();
       })
-      .catch(() => {});
+      .then((j) => {
+        if (id !== historyReqRef.current) return;
+        if (!j || !Array.isArray(j.cells)) throw new Error("history");
+        setHistory(j as HistoryData);
+      })
+      .catch(() => {
+        // Retried when the connection returns or the tab becomes visible.
+        if (id === historyReqRef.current) historyFailedRef.current = true;
+      });
+  }, []);
+
+  useEffect(() => {
+    setHistory(null);
+    if (!hydrated) return;
+    fetchHistory(active, direction);
     return () => {
-      cancelled = true;
+      historyReqRef.current++;
     };
-  }, [hydrated, active, direction]);
+  }, [hydrated, active, direction, fetchHistory]);
 
   // PWAs reopen from the background a lot; refetch when the app comes back
   // (stale after 2 min) or when the connection returns.
   useEffect(() => {
-    const refresh = () => {
-      if (Date.now() - lastFetchRef.current < 120_000) return;
+    const refresh = (force = false) => {
+      if (historyFailedRef.current) fetchHistory(active, direction);
+      if (!force && Date.now() - lastFetchRef.current < 120_000) return;
       fetchConditions();
       fetchForecast(active, direction);
     };
@@ -192,7 +230,7 @@ export function HomePage({ typical }: { typical: string }) {
     };
     const onOnline = () => {
       setOffline(false);
-      refresh();
+      refresh(true);
     };
     const onOffline = () => setOffline(true);
     setOffline(!navigator.onLine);
@@ -204,7 +242,7 @@ export function HomePage({ typical }: { typical: string }) {
       window.removeEventListener("online", onOnline);
       window.removeEventListener("offline", onOffline);
     };
-  }, [active, direction, fetchForecast, fetchConditions]);
+  }, [active, direction, fetchForecast, fetchConditions, fetchHistory]);
 
   // "Surf City bridge right now: 12 min, clear. Good time to go." for the share sheet.
   function liveShare(): { text: string; url: string } | undefined {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { HistoryCell, HistoryData } from "@/lib/types";
 import { heatFill, heatScale, hourLabel } from "@/lib/heat";
 import { dayContext } from "@/lib/context";
@@ -43,10 +43,30 @@ function etNow(): { dow: number; hour: number } {
   return { dow: DAYS.indexOf(wd), hour: Number(p.find((x) => x.type === "hour")?.value ?? "0") };
 }
 
+// Eastern calendar date for now, as year / month / day.
+function etYMD(): { y: number; m: number; d: number } {
+  const p = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/New_York",
+    year: "numeric",
+    month: "numeric",
+    day: "numeric",
+  }).formatToParts(new Date());
+  const get = (t: string) => Number(p.find((x) => x.type === t)?.value ?? "0");
+  return { y: get("year"), m: get("month"), d: get("day") };
+}
+
+// Whole Eastern days since the epoch; changes exactly when the ET date rolls over.
+function etSerial(): number {
+  const { y, m, d } = etYMD();
+  return Date.UTC(y, m - 1, d) / 86_400_000;
+}
+
 function buildDays(): DayOption[] {
   const out: DayOption[] = [];
+  const { y, m, d } = etYMD();
   for (let offset = 0; offset < 7; offset++) {
-    const date = new Date(Date.now() + offset * 86_400_000);
+    // Noon UTC is 7-8 AM Eastern the same calendar day, so DST never shifts the date.
+    const date = new Date(Date.UTC(y, m - 1, d + offset, 12));
     const p = new Intl.DateTimeFormat("en-US", {
       timeZone: "America/New_York",
       weekday: "long",
@@ -127,12 +147,50 @@ export function TripPlanner({
   dir: Dir;
   onDirChange?: (d: Dir) => void;
 }) {
-  const now = useMemo(etNow, []);
-  const days = useMemo(buildDays, []);
+  // "Now" and the day list live in state so a resumed home-screen app refreshes them.
+  const [clock, setClock] = useState(() => ({ now: etNow(), days: buildDays(), serial: etSerial() }));
+  const { now, days } = clock;
   // After ~8 PM today's window is gone; open on tomorrow instead.
   const [offset, setOffset] = useState(() => (now.hour >= 20 ? 1 : 0));
   const [win, setWin] = useState<WindowKey>(() => defaultWindow(now.hour >= 20 ? 1 : 0, now.hour));
   const [selHour, setSelHour] = useState<number | null>(null);
+
+  useEffect(() => {
+    const refresh = () =>
+      setClock((prev) => {
+        const n = etNow();
+        const serial = etSerial();
+        if (serial === prev.serial && n.hour === prev.now.hour && n.dow === prev.now.dow) return prev;
+        return { now: n, days: serial === prev.serial ? prev.days : buildDays(), serial };
+      });
+    const onVisible = () => {
+      if (document.visibilityState === "visible") refresh();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    const id = setInterval(refresh, 60_000);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      clearInterval(id);
+    };
+  }, []);
+
+  // The list is relative to today, so when the date rolls over keep the same
+  // calendar day selected; if it dropped off, fall back to the opening default.
+  const lastSerial = useRef(clock.serial);
+  useEffect(() => {
+    const shift = clock.serial - lastSerial.current;
+    lastSerial.current = clock.serial;
+    if (shift === 0) return;
+    if (offset - shift >= 0) {
+      setOffset(offset - shift);
+    } else {
+      const o = clock.now.hour >= 20 ? 1 : 0;
+      setOffset(o);
+      setWin(defaultWindow(o, clock.now.hour));
+      setSelHour(null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clock.serial]);
 
   const subtext = dir === "out" ? "leaving the island" : "coming back";
   const day = days[offset];

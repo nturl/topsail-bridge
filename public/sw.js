@@ -29,6 +29,8 @@ const DATA_MAX_AGE = {
   "/api/conditions": 6 * HOUR,
   "/api/history": 7 * 24 * HOUR,
 };
+// How long a navigation waits on the network before showing the cached page.
+const PAGE_TIMEOUT = 4000;
 const MAX_SHELL_ENTRIES = 150;
 const MAX_DATA_ENTRIES = 12;
 
@@ -90,14 +92,23 @@ function cacheable(res) {
 async function page(e, url) {
   const cache = await caches.open(SHELL);
   const key = url.origin + url.pathname;
-  try {
-    const res = await fetch(e.request);
+  const fallback = async () =>
+    (await cache.match(key, { ignoreVary: true })) ?? (await cache.match(OFFLINE_URL));
+  // The real fetch keeps running after the timeout so it can still refresh the
+  // cache; the page just stops waiting on a stalled connection.
+  const network = fetch(e.request).then((res) => {
     if (cacheable(res) && (res.headers.get("content-type") ?? "").includes("text/html")) {
       e.waitUntil(cache.put(key, res.clone()).then(() => trim(SHELL, MAX_SHELL_ENTRIES)));
     }
     return res;
+  });
+  network.catch(() => {}); // a late failure after the timeout is already handled
+  const timeout = new Promise((resolve) => setTimeout(resolve, PAGE_TIMEOUT, null)).then(fallback);
+  try {
+    // timeout resolves null when nothing is cached: then wait on the network.
+    return (await Promise.race([network, timeout])) ?? (await network);
   } catch {
-    return (await cache.match(key, { ignoreVary: true })) ?? (await cache.match(OFFLINE_URL)) ?? Response.error();
+    return (await fallback()) ?? Response.error();
   }
 }
 
@@ -114,6 +125,7 @@ async function liveData(e, url) {
   const cache = await caches.open(DATA);
   try {
     const res = await fetch(e.request);
+    if (res.status >= 500) throw res; // treat a server error like a network failure
     if (cacheable(res)) {
       e.waitUntil(
         stamp(res.clone())
@@ -128,7 +140,9 @@ async function liveData(e, url) {
     if (hit && age < DATA_MAX_AGE[url.pathname]) return hit;
     if (hit) e.waitUntil(cache.delete(e.request));
     // Too old or never seen: fail like the network did, so the page shows its
-    // own error and offline state instead of an old verdict.
+    // own error and offline state instead of an old verdict. A 5xx goes
+    // through as the response it was.
+    if (err instanceof Response) return err;
     throw err;
   }
 }

@@ -139,13 +139,23 @@ function LiveVideo({
 
     const tryPlay = () => void video.play().catch(() => setPaused(true));
     const fail = () => {
-      if (!cancelled) setStatus("offline");
+      if (!cancelled && !isBlocked) setStatus("offline");
     };
     // Terminal: the promo slate buffers like any other video, so "loadeddata"
     // lands after we've already identified it and would flip us back to live.
     let isBlocked = false;
     const blocked = () => {
       isBlocked = true;
+      started = true;
+      clearTimeout(startupTimer);
+      if (inst) {
+        inst.destroy();
+        inst = null;
+        hls.current = null;
+      } else {
+        video.removeAttribute("src");
+        video.load();
+      }
       if (!cancelled) setStatus("blocked");
     };
 
@@ -241,10 +251,9 @@ function LiveVideo({
 
   // Watchdog: poll for real progress, since a frozen or stale feed fires no events.
   useEffect(() => {
-    const video = ref.current;
-    if (!video) return;
-
     const seekToLiveEdge = () => {
+      const video = ref.current;
+      if (!video) return;
       const s = video.seekable;
       if (!s.length) return;
       const edge = s.end(s.length - 1);
@@ -252,6 +261,8 @@ function LiveVideo({
     };
 
     const heal = () => {
+      const video = ref.current;
+      if (!video) return;
       lastHealAt.current = Date.now();
       hls.current?.startLoad();
       seekToLiveEdge();
@@ -259,6 +270,8 @@ function LiveVideo({
     };
 
     const tick = () => {
+      const video = ref.current;
+      if (!video) return;
       if (document.visibilityState !== "visible") return;
       if (statusRef.current !== "live" || video.paused) return;
       const now = Date.now();
@@ -276,11 +289,17 @@ function LiveVideo({
     // Hidden tabs pause rather than keep pulling video nobody sees; they come
     // back behind the live edge, so returning heals (seek forward + play).
     const onReturn = () => {
+      const video = ref.current;
+      if (!video) return;
       if (document.visibilityState === "hidden") {
         video.pause();
         return;
       }
-      if (statusRef.current !== "live") return;
+      if (statusRef.current !== "live") {
+        // Hidden while "starting": the video was paused above and nothing else resumes it.
+        void video.play().catch(() => {});
+        return;
+      }
       lastTime.current = video.currentTime;
       lastProgressAt.current = Date.now();
       if (video.error || video.readyState === 0) rebuild();
@@ -402,6 +421,8 @@ function useSnapshot(id: string): Snap {
         const blob = await r.blob();
         if (!alive) return;
         if (isPlaceholder(blob.size)) {
+          if (objUrl) URL.revokeObjectURL(objUrl);
+          objUrl = null;
           setState("offline");
           return;
         }
@@ -577,6 +598,10 @@ function NcdotSnapshot({
   const [zoom, setZoom] = useState(false);
   const [live, setLive] = useState<null | "video" | "map">(null);
   const close = useCallback(() => setZoom(false), []);
+  const hasFrame = typeof state === "object";
+  useEffect(() => {
+    if (!hasFrame) setZoom(false);
+  }, [hasFrame]);
   const toMap = useCallback(() => {
     track("cam_live_fallback", { cam: cam.id });
     setLive("map");
@@ -679,11 +704,13 @@ export function Cameras() {
 
   // Open on the nearest camera that is actually showing a picture, unless the
   // visitor has already picked one.
+  const autoPicked = useRef(false);
+  const firstLiveKey = status ? NCDOT_CAMS.find((c) => status[c.id])?.key : undefined;
   useEffect(() => {
-    if (!status || userPicked.current) return;
-    const firstLive = NCDOT_CAMS.find((c) => status[c.id]);
-    if (firstLive) setView(firstLive.key);
-  }, [status]);
+    if (userPicked.current || autoPicked.current || !firstLiveKey) return;
+    autoPicked.current = true;
+    setView(firstLiveKey);
+  }, [firstLiveKey]);
 
   const choose = (k: CamKey) => {
     track("cam_select", { cam: k });

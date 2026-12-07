@@ -12,10 +12,11 @@ export async function sharePage(
   if (typeof navigator !== "undefined" && navigator.share) {
     try {
       await navigator.share(data);
-    } catch {
-      /* user closed the share sheet; nothing to do */
+      return "shared";
+    } catch (e) {
+      // User closed the share sheet: done. Any other failure falls back to copy.
+      if ((e as { name?: string } | null)?.name === "AbortError") return "shared";
     }
-    return "shared";
   }
   try {
     await navigator.clipboard.writeText(live ? `${data.text} ${data.url}` : data.url);

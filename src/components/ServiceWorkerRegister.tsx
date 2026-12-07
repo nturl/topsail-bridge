@@ -37,11 +37,16 @@ export function ServiceWorkerRegister() {
     // the new deploy doesn't serve, so reload once, but never mid-glance: do it
     // when the app goes to the background, or the moment it comes back.
     // The first install also fires this; there is nothing stale to replace then.
-    const hadController = Boolean(sw.controller);
+    let hadController = Boolean(sw.controller);
     let reloadPending = false;
     let lastCheck = Date.now();
     const onControllerChange = () => {
-      if (!hadController || reloadPending) return;
+      if (!hadController) {
+        // First claim of a page opened with no worker; later ones are deploys.
+        hadController = true;
+        return;
+      }
+      if (reloadPending) return;
       reloadPending = true;
       if (document.visibilityState === "hidden") location.reload();
     };

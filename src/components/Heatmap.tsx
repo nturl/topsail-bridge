@@ -57,7 +57,24 @@ function weekSummary(cells: HistoryCell[], hours: number[]): { lead: string; res
 
 export function Heatmap({ data, dir }: { data: HistoryData | null; dir: "out" | "back" }) {
   const [sel, setSel] = useState<HistoryCell | null>(null);
-  const now = useMemo(nowCell, []);
+  const [now, setNow] = useState(nowCell);
+  // A resumed home-screen app must not keep highlighting the cell from last time.
+  useEffect(() => {
+    const refresh = () =>
+      setNow((prev) => {
+        const n = nowCell();
+        return n.dow === prev.dow && n.hod === prev.hod ? prev : n;
+      });
+    const onVisible = () => {
+      if (document.visibilityState === "visible") refresh();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    const id = setInterval(refresh, 60_000);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      clearInterval(id);
+    };
+  }, []);
   const gridRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => setSel(null), [data]);

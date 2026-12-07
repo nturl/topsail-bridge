@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Place } from "@/lib/types";
 import { ISLAND_PRESETS, MAINLAND_PRESETS, canonicalDir } from "@/lib/places";
+import { inServiceArea } from "@/lib/geo";
 
 // Geocoding costs Noel money per request, so the client only searches at 3+
 // characters, waits for a pause in typing, and remembers every answer for the
@@ -310,8 +311,12 @@ function PlaceField({
         } catch {
           /* keep the raw-coordinate fallback */
         }
-        pick(place);
         setLocating(false);
+        if (!inServiceArea(place)) {
+          setLocError("That's outside our area. Topsail Traffic covers North Carolina and nearby day trips.");
+          return;
+        }
+        pick(place);
       },
       (err) => {
         setLocating(false);
@@ -449,10 +454,12 @@ export function RouteEditor({
   const [o, setO] = useState<Place | null>(origin);
   const [d, setD] = useState<Place | null>(dest);
   const [recents, setRecents] = useState<Place[]>([]);
+  const [formError, setFormError] = useState<string | null>(null);
 
   useEffect(() => {
     setO(origin);
     setD(dest);
+    setFormError(null);
     if (open) setRecents(loadRecents());
   }, [origin, dest, open]);
 
@@ -471,6 +478,7 @@ export function RouteEditor({
   // field. Chip taps only do that with a fine pointer, so phones keep the chips in view.
   function setStart(p: Place, viaChip = false) {
     setO(p);
+    setFormError(null);
     if (!viaChip) {
       saveRecent(p);
       setRecents(loadRecents());
@@ -480,6 +488,7 @@ export function RouteEditor({
 
   function setDest(p: Place, viaChip = false) {
     setD(p);
+    setFormError(null);
     if (!viaChip) {
       saveRecent(p);
       setRecents(loadRecents());
@@ -496,6 +505,10 @@ export function RouteEditor({
     e.preventDefault();
     if (!o || !d || same) {
       focusField(!o ? "route-from" : "route-to");
+      return;
+    }
+    if (!inServiceArea(o) || !inServiceArea(d)) {
+      setFormError("That's outside our area. Topsail Traffic covers North Carolina and nearby day trips.");
       return;
     }
     onApply(o, d);
@@ -578,6 +591,8 @@ export function RouteEditor({
             )}
           </p>
         )}
+
+        {formError && <p className="mt-3 text-xs text-rose-600 dark:text-rose-400">{formError}</p>}
 
         <div className="mt-4 flex gap-3">
           <button
