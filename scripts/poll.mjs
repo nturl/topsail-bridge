@@ -28,10 +28,12 @@ const dataDir = join(dirname(fileURLToPath(import.meta.url)), "..", "data");
 mkdirSync(dataDir, { recursive: true });
 const logPath = join(dataDir, "log.ndjson");
 
-// The workflow is scheduled every 15 minutes because GitHub drops most
-// scheduled runs; when several do land close together, keep one reading per
-// ~half hour so the medians aren't weighted toward whenever runs bunch up.
-const MIN_GAP_MS = 25 * 60_000;
+// Runs come from the Vercel cron dispatch plus a GitHub schedule backup; when
+// several land close together, keep one reading per interval so the medians
+// aren't weighted toward whenever runs bunch up. Off-season (Dec 2026): one
+// reading per ~2 hours. Peak season (from March): 25 min, with vercel.json back
+// to every 30 min and the poll.yml backup back to "4,19,34,49 * * * *".
+const MIN_GAP_MS = 110 * 60_000;
 const now = new Date();
 if (existsSync(logPath)) {
   const last = readFileSync(logPath, "utf8").trimEnd().split("\n").pop();

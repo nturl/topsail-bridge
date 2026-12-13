@@ -1,15 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 
-// Vercel Cron hits this every 30 min and asks GitHub to run poll.yml, because
+// Vercel Cron hits this every 2 hours (off-season, Dec 2026) and asks GitHub to run poll.yml, because
 // GitHub's own schedule trigger is throttled to a few runs a day. Safe by
 // construction: no-op without GITHUB_DISPATCH_TOKEN, and it skips when the
-// newest reading is under 25 min old, so hammering the URL dispatches nothing.
+// newest reading is under MIN_GAP_MS old, so hammering the URL dispatches nothing.
+// Peak season (from March): set vercel.json back to "*/30 * * * *" and MIN_GAP_MS
+// here and in scripts/poll.mjs back to 25 min. Each dispatch bills a full Actions minute.
 export const dynamic = "force-dynamic";
 
 const REPO = "nturl/topsail-bridge";
 const MEASURED_URL = `https://raw.githubusercontent.com/${REPO}/main/src/data/measured.json`;
 const DISPATCH_URL = `https://api.github.com/repos/${REPO}/actions/workflows/poll.yml/dispatches`;
-const MIN_GAP_MS = 25 * 60_000;
+const MIN_GAP_MS = 110 * 60_000;
 const HEADERS = { "Cache-Control": "no-store, max-age=0" };
 
 function reply(body: object, status = 200) {
@@ -34,7 +36,7 @@ export async function GET(req: NextRequest) {
         return reply({ status: "skipped", reason: "fresh", lastAt: new Date(lastAt).toISOString() });
       }
     }
-    // Unreadable freshness falls through to dispatch; poll.mjs has its own 25 min guard.
+    // Unreadable freshness falls through to dispatch; poll.mjs has its own MIN_GAP_MS guard.
 
     const d = await fetch(DISPATCH_URL, {
       method: "POST",
