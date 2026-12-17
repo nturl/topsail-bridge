@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-17T17:30:23.556Z",
-  "samples": 10700,
+  "generatedAt": "2026-12-17T18:00:26.793Z",
+  "samples": 10702,
   "firstAt": "2026-06-07T21:31:46.150Z",
-  "lastAt": "2026-12-17T17:30:23.138Z",
+  "lastAt": "2026-12-17T18:00:26.427Z",
   "route": "Surf City <-> Harris Teeter (Hampstead), across the Surf City bridge",
   "out": {
     "0": {
@@ -452,7 +452,7 @@
       },
       "13": {
         "min": 11,
-        "n": 30
+        "n": 31
       },
       "14": {
         "min": 12,
@@ -1140,7 +1140,7 @@
       },
       "13": {
         "min": 12,
-        "n": 30
+        "n": 31
       },
       "14": {
         "min": 12,
