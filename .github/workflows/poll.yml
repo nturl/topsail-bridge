@@ -1,11 +1,14 @@
 name: poll-traffic
 
 on:
-  # GitHub delays and drops scheduled runs, worst at the top of the hour; this
-  # asked for every 30 min and got ~4 runs a day. Asking every 15 min, off the
-  # :00/:30 rush, gets more through; poll.mjs keeps one reading per ~30 min.
+  # Off-season (Dec 2026): one reading every ~2 hours to save Actions minutes.
+  # The Vercel cron (/api/cron/poll, vercel.json) dispatches this every 2 hours;
+  # this schedule is only a backup in case that dispatch dies. Every run bills a
+  # full Actions minute, even one that skips because the last reading is fresh.
+  # Peak season (from March): restore "4,19,34,49 * * * *" here, "*/30 * * * *"
+  # in vercel.json, and 25 min MIN_GAP_MS in scripts/poll.mjs and the cron route.
   schedule:
-    - cron: "4,19,34,49 * * * *"
+    - cron: "37 */6 * * *"
   workflow_dispatch: {}
 
 concurrency:

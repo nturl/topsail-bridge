@@ -9,7 +9,7 @@ Read `README.md` first; it is the source of truth for features, the code map and
 - `npm run smoke -- <base-url>` checks every page and API route. With no argument it hits production, so pass the dev or portal URL when checking local work.
 
 ## Rules that are easy to break
-- `main` moves on its own. A GitHub Actions cron (`poll.yml`) commits `data/log.ndjson` and `src/data/measured.json` to `main` about every 15 minutes. Never edit those two files by hand, and expect to fetch again before pushing.
+- `main` moves on its own. A GitHub Actions cron (`poll.yml`) commits `data/log.ndjson` and `src/data/measured.json` to `main` on a schedule (every ~2 hours off-season, ~30 minutes in peak season). Never edit those two files by hand, and expect to fetch again before pushing.
 - Work on a feature branch and open a pull request. Do not push to `main`.
 - Do not deploy. Production ships by hand with `vercel --prod` from the owner's machine, followed by `npm run smoke`. Pushing to `main` does not deploy.
 - Every page load of the forecast makes paid Mapbox calls. Without `MAPBOX_TOKEN` the forecast, route map and geocoder return no data by design; that is not a bug. Do not loop over `/api/forecast` or `/api/history` with a real token.
