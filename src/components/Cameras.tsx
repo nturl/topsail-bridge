@@ -34,7 +34,7 @@ function TopsailOval() {
       style={{ width: 152, height: 94, borderRadius: "50%", border: "5px solid #0f172a" }}
     >
       <span style={{ fontSize: 42, fontWeight: 800, lineHeight: 1, letterSpacing: 1, color: "#0f172a" }}>TI</span>
-      <span className="font-serif italic" style={{ fontSize: 12, marginTop: 3, color: "#0f172a" }}>
+      <span className="font-serif-italic italic" style={{ fontSize: 12, marginTop: 3, color: "#0f172a" }}>
         Topsail Island, NC
       </span>
     </div>
@@ -746,7 +746,9 @@ export function Cameras() {
                 : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900 dark:border-white/10 dark:bg-slate-900 dark:text-slate-300 dark:hover:text-white"
             }`}
           >
-            {t.live !== undefined && (
+            {/* Always there for NCDOT cams, so tabs don't widen and re-wrap when
+                the status arrives. */}
+            {t.key !== "island" && (
               <span
                 aria-hidden
                 className={`h-1.5 w-1.5 rounded-full ${t.live ? "bg-emerald-500" : "bg-slate-300 dark:bg-slate-600"}`}
