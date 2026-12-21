@@ -23,6 +23,7 @@ Live and predicted drive times across the Surf City bridge onto and off Topsail 
 | Offline shell: versioned service worker; last-seen data renders with its real age when the network is down, and unvisited pages get `public/offline.html` | `public/sw.js`, `src/components/ServiceWorkerRegister.tsx` |
 | Phone bottom tab bar (Now / Cams / Best times) | `src/components/SiteNav.tsx` |
 | Tip jar (Stripe payment link, visitor-chosen amount) | `src/components/TipJar.tsx` |
+| Embeddable live widget for rental companies and local businesses: `/embed` (iframe page, `?dir=out\|back`, `?theme=light\|dark`, no analytics, service worker or storage) and `/widget` (preview, options, copy-paste snippet). `/embed` is the only path other sites may frame | `src/app/embed/page.tsx`, `src/components/EmbedWidget.tsx`, `src/app/widget/page.tsx`, `src/components/WidgetBuilder.tsx`, `src/lib/embed.ts`, `next.config.ts` |
 | Scheduled Facebook Page posts (weekend outlook / turnover / return traffic) | `scripts/fb-post.mjs`, `.github/workflows/fb-post.yml` |
 
 ## How it works

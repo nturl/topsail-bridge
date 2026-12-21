@@ -22,6 +22,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 0.8,
     },
     {
+      url: "https://topsailtraffic.com/widget",
+      lastModified: new Date("2026-12-21"),
+      changeFrequency: "monthly",
+      priority: 0.5,
+    },
+    {
       url: "https://topsailtraffic.com/best-time-to-leave",
       lastModified: new Date(measured.lastAt),
       changeFrequency: "weekly",
