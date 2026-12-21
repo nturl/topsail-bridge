@@ -1,13 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { getInstallPrompt, setInstallPrompt, subscribeInstallPrompt } from "@/lib/install-prompt";
 import { sharePage } from "@/lib/share";
-
-// Chrome/Edge on Android (and desktop) fire this; iOS Safari never does.
-type InstallPromptEvent = Event & {
-  prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
-};
 
 // Where the visitor is, which decides the steps we can honestly show.
 // - ios-safari: Share > Add to Home Screen (Apple's iPhone User Guide, iOS 26/27).
@@ -145,7 +140,7 @@ const BODY = "text-sm leading-snug text-slate-700 dark:text-slate-200";
 const PRIMARY_BTN = "pressable w-full rounded-xl bg-sky-600 py-2.5 text-sm font-medium text-white hover:bg-sky-700";
 
 export function InstallSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const [installEvent, setInstallEvent] = useState<InstallPromptEvent | null>(null);
+  const installEvent = useSyncExternalStore(subscribeInstallPrompt, getInstallPrompt, () => null);
   const [platform, setPlatform] = useState<Platform>("desktop");
   const [ios, setIos] = useState(false);
   const [installed, setInstalled] = useState(false);
@@ -160,20 +155,9 @@ export function InstallSheet({ open, onClose }: { open: boolean; onClose: () => 
       window.matchMedia?.("(display-mode: standalone)").matches ||
         (navigator as Navigator & { standalone?: boolean }).standalone === true,
     );
-    const onPrompt = (e: Event) => {
-      e.preventDefault();
-      setInstallEvent(e as InstallPromptEvent);
-    };
-    const onInstalled = () => {
-      setInstalled(true);
-      setInstallEvent(null);
-    };
-    window.addEventListener("beforeinstallprompt", onPrompt);
+    const onInstalled = () => setInstalled(true);
     window.addEventListener("appinstalled", onInstalled);
-    return () => {
-      window.removeEventListener("beforeinstallprompt", onPrompt);
-      window.removeEventListener("appinstalled", onInstalled);
-    };
+    return () => window.removeEventListener("appinstalled", onInstalled);
   }, []);
 
   if (!open) return null;
@@ -205,7 +189,7 @@ export function InstallSheet({ open, onClose }: { open: boolean; onClose: () => 
             const { outcome } = await installEvent.userChoice;
             // The event is single-use. If they said no, the menu steps below
             // the button take over; if yes, appinstalled flips us to "installed".
-            setInstallEvent(null);
+            setInstallPrompt(null);
             if (outcome === "accepted") onClose();
           }}
           className={PRIMARY_BTN}

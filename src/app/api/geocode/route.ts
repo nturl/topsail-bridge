@@ -5,8 +5,6 @@ import { inServiceArea, quantize } from "@/lib/geo";
 // Searches are public and stable: let browsers keep them an hour and the edge a
 // day, so a repeated query never reaches Mapbox (each miss is billable).
 const SEARCH_CACHE = "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800";
-// A failed lookup (null) must not be pinned for a day as "no results".
-const FAILED_CACHE = "public, max-age=0, s-maxage=30";
 
 export async function GET(req: NextRequest) {
   const sp = req.nextUrl.searchParams;
@@ -26,8 +24,8 @@ export async function GET(req: NextRequest) {
   // so the route can't be used to send arbitrary payloads upstream.
   const q = (sp.get("q") ?? "").trim().replace(/\s+/g, " ").toLowerCase().slice(0, 100);
   const found = q.length >= 3 ? await geocodeSearch(q) : [];
-  return NextResponse.json(
-    { results: found ?? [] },
-    { headers: { "Cache-Control": found ? SEARCH_CACHE : FAILED_CACHE } },
-  );
+  // A failed lookup (null) is an error, not "no results": the client must be
+  // free to try the same text again, and nothing may cache it.
+  if (!found) return NextResponse.json({ results: [] }, { status: 503, headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json({ results: found }, { headers: { "Cache-Control": SEARCH_CACHE } });
 }

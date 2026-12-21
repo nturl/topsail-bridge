@@ -6,8 +6,10 @@ import { NextRequest, NextResponse } from "next/server";
 // navigation) pass, and the bbox checks in the routes bound what they can do.
 const ALLOWED_HOSTS = new Set(["topsailtraffic.com", "www.topsailtraffic.com", "topsail.live", "www.topsail.live"]);
 
-function allowedHost(host: string): boolean {
-  return ALLOWED_HOSTS.has(host) || host.endsWith(".vercel.app") || host === "localhost" || host.startsWith("localhost:");
+// Our own pages always call the host they were served from, which covers
+// preview deploys and local testing without trusting every *.vercel.app site.
+function allowedHost(host: string, self: string | null): boolean {
+  return host === self || ALLOWED_HOSTS.has(host) || host === "localhost" || host.startsWith("localhost:");
 }
 
 export function proxy(req: NextRequest) {
@@ -17,7 +19,7 @@ export function proxy(req: NextRequest) {
     const value = req.headers.get(header);
     if (!value) continue;
     try {
-      if (!allowedHost(new URL(value).host)) return new NextResponse(null, { status: 403 });
+      if (!allowedHost(new URL(value).host, req.headers.get("host"))) return new NextResponse(null, { status: 403 });
     } catch {
       /* malformed header: ignore */
     }

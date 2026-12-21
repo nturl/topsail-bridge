@@ -20,7 +20,7 @@ async function search(key: string, signal: AbortSignal): Promise<Place[]> {
   const hit = searchCache.get(key);
   if (hit) return hit;
   const r = await fetch(`/api/geocode?q=${encodeURIComponent(key)}`, { signal });
-  if (!r.ok) return [];
+  if (!r.ok) throw new Error("geocode");
   const results = ((await r.json()).results as Place[]) ?? [];
   searchCache.set(key, results);
   return results;
@@ -37,7 +37,17 @@ const RECENTS_KEY = "bw.recents.v1";
 
 function loadRecents(): Place[] {
   try {
-    return (JSON.parse(localStorage.getItem(RECENTS_KEY) ?? "[]") as Place[]).slice(0, 4);
+    const saved: unknown = JSON.parse(localStorage.getItem(RECENTS_KEY) ?? "[]");
+    if (!Array.isArray(saved)) return [];
+    return (saved as (Partial<Place> | null)[])
+      .filter(
+        (p): p is Place =>
+          typeof p?.label === "string" &&
+          typeof p.address === "string" &&
+          Number.isFinite(p.lng) &&
+          Number.isFinite(p.lat),
+      )
+      .slice(0, 4);
   } catch {
     return [];
   }
@@ -178,16 +188,19 @@ function PlaceField({
   const [sugg, setSugg] = useState<Place[]>([]);
   const [open, setOpen] = useState(false);
   const [searching, setSearching] = useState(false);
+  const [searchFailed, setSearchFailed] = useState(false);
   const [dirty, setDirty] = useState(false); // has the user typed since focusing
   const [active, setActive] = useState(-1);
   const [locating, setLocating] = useState(false);
   const [locError, setLocError] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const inflight = useRef<AbortController | null>(null);
+  const edits = useRef(0); // bumped on every change, so a slow location fix can't undo a newer choice
   const listId = `${id}-list`;
 
   // A chip tap or swap changes the value from outside: show it and drop any half-typed query.
   useEffect(() => {
+    edits.current++;
     setQ(value?.address ?? "");
     setDirty(false);
     setSugg([]);
@@ -216,6 +229,8 @@ function PlaceField({
   const options = typing ? [...local, ...remote] : [...recents, ...picks];
 
   function onChange(v: string) {
+    edits.current++;
+    setSearchFailed(false);
     setQ(v);
     setDirty(true);
     setActive(-1);
@@ -234,6 +249,8 @@ function PlaceField({
       setSearching(false);
       return;
     }
+    // Drop the last query's results now, or Enter would pick one of them.
+    setSugg([]);
     setSearching(true);
     timer.current = setTimeout(async () => {
       const ctl = new AbortController();
@@ -244,13 +261,14 @@ function PlaceField({
         setSugg(results);
       } catch {
         if (ctl.signal.aborted) return;
-        setSugg([]);
+        setSearchFailed(true);
       }
       setSearching(false);
     }, DEBOUNCE_MS);
   }
 
   function pick(p: Place) {
+    edits.current++;
     if (timer.current) clearTimeout(timer.current);
     inflight.current?.abort();
     setQ(p.address);
@@ -297,6 +315,7 @@ function PlaceField({
       return;
     }
     setLocating(true);
+    const started = edits.current;
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
         const { longitude: lng, latitude: lat } = pos.coords;
@@ -312,6 +331,7 @@ function PlaceField({
           /* keep the raw-coordinate fallback */
         }
         setLocating(false);
+        if (edits.current !== started) return; // they chose something else meanwhile
         if (!inServiceArea(place)) {
           setLocError("That's outside our area. Topsail Traffic covers North Carolina and nearby day trips.");
           return;
@@ -341,7 +361,9 @@ function PlaceField({
           : "Keep typing. Search starts at 3 letters."
         : options.length
           ? null
-          : "No places found. Try the street or town name.";
+          : searchFailed
+            ? "Search isn't working right now. Try again in a moment."
+            : "No places found. Try the street or town name.";
   const showDropdown = open && (options.length > 0 || status != null);
   const activeId = active >= 0 && showDropdown ? `${id}-opt-${active}` : undefined;
 
