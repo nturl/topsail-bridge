@@ -254,8 +254,8 @@ export function HomePage({ typical }: { typical: string }) {
     const state = call.tone === "emerald" ? "clear" : call.tone === "amber" ? "slow" : "heavy";
     const where = isDefault ? (direction === "out" ? "Leaving Topsail" : "Heading to Topsail") : `${from.label} to ${to.label}`;
     return {
-      text: `${where} right now: ${forecast.now} min across the Surf City bridge, ${state}. ${call.headline}`,
-      url: `https://topsailtraffic.com/${direction === "back" ? "?dir=back" : ""}`,
+      text: `${where} right now: ${forecast.now} min${isDefault ? " across the Surf City bridge" : ""}, ${state}. ${call.headline}`,
+      url: `https://topsailtraffic.com/?dir=${direction}`,
     };
   }
 
