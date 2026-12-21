@@ -15,6 +15,7 @@ Live and predicted drive times across the Surf City bridge onto and off Topsail 
 | Island camera source, switchable by config: an authorized HLS stream, an approved Surfchex embed, or a link-out (default) | `src/lib/camera-config.ts`, `docs/cameras.md` |
 | Route map with congestion-colored overlay | `src/components/RouteMap.tsx`, `src/app/api/staticmap/route.ts` |
 | 7-day trip planner and weekly heatmap, blending real cron readings with a Mapbox-predicted "typical week" for routes with no history yet | `src/components/TripPlanner.tsx`, `src/components/Heatmap.tsx`, `src/app/api/history/route.ts` |
+| `/plan`: "be there by" planner. Works back from an arrival time (next 14 days) to a leave-by time on the saved route or the measured crossing, with a cushion, a shareable URL, an `.ics` reminder and a Google Calendar link | `src/app/plan/page.tsx`, `src/components/ArrivePlanner.tsx`, `src/lib/arrive.ts`, `src/lib/calendar.ts`, `src/lib/saved-route.ts` |
 | `/best-time-to-leave`: static heatmap + FAQ built from measured data | `src/app/best-time-to-leave/page.tsx` |
 | `/swing-bridge-history`: SEO/FAQ page on the old swing bridge the current span replaced | `src/app/swing-bridge-history/page.tsx` |
 | Add-to-home-screen install flow (native prompt on Chrome/Android, step-by-step mock for iOS Safari, share link) | `src/components/InstallSheet.tsx` |

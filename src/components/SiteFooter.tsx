@@ -2,6 +2,7 @@ import Link from "next/link";
 
 const LINKS = [
   { href: "/", label: "Live drive times" },
+  { href: "/plan", label: "Plan by arrival time" },
   { href: "/cams", label: "Traffic cams" },
   { href: "/best-time-to-leave", label: "Best time to leave" },
   { href: "/swing-bridge-history", label: "Swing bridge history" },

@@ -10,6 +10,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 1,
     },
     {
+      url: "https://topsailtraffic.com/plan",
+      lastModified: new Date("2026-12-21"),
+      changeFrequency: "monthly",
+      priority: 0.8,
+    },
+    {
       url: "https://topsailtraffic.com/cams",
       lastModified: new Date("2026-10-09"),
       changeFrequency: "weekly",

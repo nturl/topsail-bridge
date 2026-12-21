@@ -7,6 +7,7 @@ const CANON = "o=-77.5456,34.4273&d=-77.6052,34.4509";
 
 const checks = [
   ["home page", "/", async (r) => (await r.text()).includes("Topsail Traffic")],
+  ["plan page", "/plan", async (r) => (await r.text()).includes("Be there by")],
   ["cams page", "/cams", async (r) => (await r.text()).includes("traffic cams")],
   ["best-time page", "/best-time-to-leave", async (r) => (await r.text()).includes("When to cross, day by day")],
   ["history page", "/swing-bridge-history", async (r) => r.ok],
