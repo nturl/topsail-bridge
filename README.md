@@ -12,7 +12,7 @@ Live and predicted drive times across the Surf City bridge onto and off Topsail 
 | Conditions strip: temperature, wind and gusts, NWS rip current risk, surf and water temp, sunrise/sunset, next two tides, NCDOT/DriveNC incidents on the corridor, beach parking and swim-advisory links | `src/components/Conditions.tsx`, `src/app/api/conditions/route.ts` |
 | Weather alert banner (NWS alerts for zones NCZ106/NCZ199, Atlantic storms within ~600 mi from NHC); hurricane, tropical storm and surge alerts take over the verdict and show official evacuation links | `src/components/AlertBanner.tsx`, `src/app/api/conditions/route.ts`, `src/lib/call.ts` |
 | Traffic cameras: 5 NCDOT snapshot cams in route order (proxied, since NCDOT's CORS headers block direct browser fetches) with a health check that opens on the first live one, plus the island-side Surfchex link. `/cams` shows them all in a grid | `src/lib/cams.ts`, `src/components/Cameras.tsx`, `src/app/api/cam/route.ts`, `src/app/api/cams/route.ts` |
-| Island camera source, switchable by config: an authorized HLS stream, an approved Surfchex embed, or a link-out (default) | `src/lib/camera-config.ts`, `docs/cameras.md` |
+| Island camera source, switchable by config: an authorized HLS stream, an approved Surfchex embed, or a link-out (default) | `src/lib/camera-config.ts` |
 | Route map with congestion-colored overlay | `src/components/RouteMap.tsx`, `src/app/api/staticmap/route.ts` |
 | 7-day trip planner and weekly heatmap, blending real cron readings with a Mapbox-predicted "typical week" for routes with no history yet | `src/components/TripPlanner.tsx`, `src/components/Heatmap.tsx`, `src/app/api/history/route.ts` |
 | `/best-time-to-leave`: static heatmap + FAQ built from measured data | `src/app/best-time-to-leave/page.tsx` |
@@ -66,7 +66,7 @@ npm run summarize               # rebuild src/data/measured.json from the log
 | `NEXT_PUBLIC_SITE_URL` | no | Overrides the canonical URL used in metadata (`src/app/layout.tsx`); defaults to `https://topsailtraffic.com`. |
 | `FB_PAGE_ID`, `FB_PAGE_TOKEN` | no | Facebook Page id and long-lived Page token for `scripts/fb-post.mjs`. See `docs/facebook-setup.md` for how to mint them. |
 
-Secrets live in GitHub Actions repo secrets (for the two workflows) and Vercel's project environment settings (for the deployed app) — never in the repo. See also `docs/cameras.md` (camera licensing/config detail) and `docs/outreach.md` (sponsorship material; not app config).
+Secrets live in GitHub Actions repo secrets (for the two workflows) and Vercel's project environment settings (for the deployed app) — never in the repo.
 
 ## Deploy
 
@@ -95,7 +95,7 @@ The GitHub Actions workflows deploy nothing themselves; they only commit data. `
 | `scripts/smoke.mjs` | Post-deploy smoke test (`npm run smoke`) |
 | `data/log.ndjson` | Append-only cron readings (the "database") |
 | `src/data/measured.json`, `typical.json` | Derived medians and the seeded typical-week baseline |
-| `docs/cameras.md`, `facebook-setup.md`, `outreach.md`, `IOS.md` | Reference docs — read these, don't duplicate them here |
+| `docs/facebook-setup.md`, `docs/upgrade-2026-10.md`, `IOS.md` | Reference docs — read these, don't duplicate them here |
 
 ## Tests
 
