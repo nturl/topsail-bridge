@@ -3,7 +3,8 @@
 
 export function wmoLabel(code: number): string {
   if (code === 0) return "Clear";
-  if ([1, 2, 3].includes(code)) return "Partly cloudy";
+  if (code === 1 || code === 2) return "Partly cloudy";
+  if (code === 3) return "Overcast";
   if ([45, 48].includes(code)) return "Fog";
   if ([51, 53, 55, 56, 57].includes(code)) return "Drizzle";
   if ([61, 63, 65, 66, 67, 80, 81, 82].includes(code)) return "Rain";

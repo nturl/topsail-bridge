@@ -1,12 +1,10 @@
 name: poll-traffic
 
 on:
-  # Off-season (Dec 2026): one reading every ~2 hours to save Actions minutes.
-  # The Vercel cron (/api/cron/poll, vercel.json) dispatches this every 2 hours;
-  # this schedule is only a backup in case that dispatch dies. Every run bills a
-  # full Actions minute, even one that skips because the last reading is fresh.
-  # Peak season (from March): restore "4,19,34,49 * * * *" here, "*/30 * * * *"
-  # in vercel.json, and 25 min MIN_GAP_MS in scripts/poll.mjs and the cron route.
+  # The Vercel cron (/api/cron/poll, vercel.json) dispatches this when a reading
+  # is due; this schedule is only a backup in case that dispatch dies. poll.mjs
+  # skips when the last reading is recent. How often to log, by season, is set
+  # in one place: src/lib/season.mjs.
   schedule:
     - cron: "37 */6 * * *"
   workflow_dispatch: {}
@@ -18,16 +16,22 @@ concurrency:
 jobs:
   poll:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: write
     steps:
+      # The tip of main, not the commit this run was queued on: a run that waited
+      # behind another would miss its reading, log a duplicate and fail to push.
       - uses: actions/checkout@v4
+        with:
+          ref: main
 
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
 
-      - run: node scripts/poll.mjs
+      - id: poll
+        run: node scripts/poll.mjs
         env:
           MAPBOX_TOKEN: ${{ secrets.MAPBOX_TOKEN }}
 
@@ -53,3 +57,9 @@ jobs:
             echo 'push failed after 3 attempts'
             exit 1
           fi
+
+      - name: Both directions answered
+        if: steps.poll.outputs.partial == 'true'
+        run: |
+          echo "::error::Only one direction returned a reading. It was saved; see the poll step for why the other failed."
+          exit 1

@@ -16,6 +16,7 @@
 // token exists; exits 1 loudly on API failures so Actions emails the owner.
 
 import { appendFileSync, readFileSync } from "node:fs";
+import { seasonOf } from "../src/lib/season.mjs";
 
 const args = process.argv.slice(2);
 const DRY = args.includes("--dry-run");
@@ -45,7 +46,18 @@ if (!MODES.includes(mode)) {
 // Which day's typical pattern each post talks about.
 const PATTERN_DOW = { weekend: 6, turnover: 6, return: 0, outlook: DOW[weekday] };
 
-const r = await fetch(`${SITE}/api/forecast`);
+// GitHub starts scheduled runs hours late, sometimes on the next day. A Friday
+// outlook on Saturday is wrong, so a scheduled run only posts on its own day.
+const DAY_OF = { weekend: "Fri", turnover: "Sat", return: "Sun" };
+const scheduled = { "30 19 * * 5": "weekend", "30 12 * * 6": "turnover", "30 14 * * 0": "return" }[process.env.FB_SCHEDULE];
+if (scheduled && DAY_OF[scheduled] !== weekday) {
+  console.log(`the ${scheduled} run started on ${weekday}; skipping`);
+  process.exit(0);
+}
+
+// The weekend outlook is about getting to the island, so quote that direction.
+const TO_ISLAND = "?o=-77.6052,34.4509&d=-77.5456,34.4273";
+const r = await fetch(`${SITE}/api/forecast${mode === "weekend" ? TO_ISLAND : ""}`);
 if (!r.ok) {
   console.error(`forecast fetch failed: ${r.status}`);
   process.exit(1);
@@ -86,7 +98,9 @@ function pattern(measured, dow, dir = "out") {
   return { busyFrom: best.start, busyTo: best.end + 1, peak: best.peak, calmFrom: calm ? calm[0] : null };
 }
 
-const measured = await loadMeasured();
+// This season's medians: pooled with the quiet months, summer peaks vanish.
+const pooled = await loadMeasured();
+const measured = pooled.seasons?.[seasonOf(nowNY)] ?? pooled;
 // Arrivals (weekend outlook) read the to-the-island direction; leaving posts read off-island.
 const p = pattern(measured, PATTERN_DOW[mode], mode === "weekend" ? "back" : "out");
 const checkIn = mode === "turnover" ? pattern(measured, 6, "back") : null;
@@ -140,9 +154,16 @@ const photo = await graph(`${PAGE_ID}/photos`, {
 });
 
 // The clickable link lives in the first comment, where it doesn't hurt reach.
+// The post is already live, so a failed comment must not fail the run: re-running
+// it would post the photo twice.
 const postId = photo.post_id ?? photo.id;
-await graph(`${postId}/comments`, {
-  message: `Live drive times, all five traffic cams, and the weekly rhythm: ${SITE}`,
-});
+const comment = await fetch(`${GRAPH}/${postId}/comments`, {
+  method: "POST",
+  body: new URLSearchParams({
+    message: `Live drive times, all five traffic cams, and the weekly rhythm: ${SITE}`,
+    access_token: TOKEN,
+  }),
+}).catch(() => null);
+if (!comment?.ok) console.log("::warning::The post is up, but its first comment with the link failed. Add it by hand.");
 
 console.log(`posted (${mode}): ${postId}`);
