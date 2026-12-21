@@ -1,31 +1,18 @@
 import type { MetadataRoute } from "next";
-import measured from "@/data/measured.json";
+import { loadMeasured } from "@/lib/measured";
+import { SITE_URL } from "@/lib/seo";
 
-export default function sitemap(): MetadataRoute.Sitemap {
+// Search engines only use lastModified while it stays truthful, so the two
+// pages built from the readings carry the newest reading's time and the others
+// a date to change by hand when their text changes.
+export const revalidate = 3600;
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const lastReading = new Date((await loadMeasured()).lastAt);
   return [
-    {
-      url: "https://topsailtraffic.com",
-      lastModified: new Date(),
-      changeFrequency: "hourly",
-      priority: 1,
-    },
-    {
-      url: "https://topsailtraffic.com/cams",
-      lastModified: new Date("2026-10-09"),
-      changeFrequency: "weekly",
-      priority: 0.8,
-    },
-    {
-      url: "https://topsailtraffic.com/best-time-to-leave",
-      lastModified: new Date(measured.lastAt),
-      changeFrequency: "weekly",
-      priority: 0.8,
-    },
-    {
-      url: "https://topsailtraffic.com/swing-bridge-history",
-      lastModified: new Date("2026-07-02"),
-      changeFrequency: "monthly",
-      priority: 0.5,
-    },
+    { url: SITE_URL, lastModified: lastReading },
+    { url: `${SITE_URL}/cams`, lastModified: new Date("2026-12-21") },
+    { url: `${SITE_URL}/best-time-to-leave`, lastModified: lastReading },
+    { url: `${SITE_URL}/swing-bridge-history`, lastModified: new Date("2026-12-21") },
   ];
 }

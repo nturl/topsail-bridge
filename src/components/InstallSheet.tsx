@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Modal } from "@/components/Modal";
 import { sharePage } from "@/lib/share";
 
 // Chrome/Edge on Android (and desktop) fire this; iOS Safari never does.
@@ -33,7 +34,7 @@ function detect(): { platform: Platform; ios: boolean } {
 
 function ShareIcon({ size = 18 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <path d="M12 3v12" />
       <path d="m8 7 4-4 4 4" />
       <path d="M5 11v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8" />
@@ -44,7 +45,7 @@ function ShareIcon({ size = 18 }: { size?: number }) {
 // Safari 26's Page Menu button: three lines, the last one short.
 function PageMenuIcon({ size = 18 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
       <path d="M4 6.5h16M4 12h16M4 17.5h9" />
     </svg>
   );
@@ -52,7 +53,7 @@ function PageMenuIcon({ size = 18 }: { size?: number }) {
 
 function AddSquareIcon() {
   return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <rect x="4" y="4" width="16" height="16" rx="4" />
       <path d="M12 8.5v7M8.5 12h7" />
     </svg>
@@ -65,18 +66,18 @@ const INLINE_ICON = "mx-0.5 inline-block -translate-y-px align-middle text-sky-7
 
 function BrowserBarMock() {
   return (
-    <div className="flex items-center gap-2 rounded-full border border-slate-200 bg-white py-1.5 pl-1.5 pr-4 dark:border-slate-700 dark:bg-slate-800">
+    <div aria-hidden className="flex items-center gap-2 rounded-full border border-slate-200 bg-white py-1.5 pl-1.5 pr-4 dark:border-slate-700 dark:bg-slate-800">
       <span className="grid h-8 w-8 place-items-center rounded-full bg-sky-100 text-sky-700 ring-2 ring-sky-500 dark:bg-sky-500/15 dark:text-sky-400">
         <PageMenuIcon />
       </span>
-      <span className="flex-1 text-center text-xs text-slate-400">topsailtraffic.com</span>
+      <span className="flex-1 text-center text-xs text-slate-500 dark:text-slate-400">topsailtraffic.com</span>
     </div>
   );
 }
 
 function ShareMenuMock() {
   return (
-    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
+    <div aria-hidden className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
       <div className="space-y-2.5 px-4 py-3 opacity-35">
         <div className="h-2.5 w-32 rounded-full bg-slate-300 dark:bg-slate-600" />
         <div className="h-2.5 w-24 rounded-full bg-slate-300 dark:bg-slate-600" />
@@ -93,7 +94,7 @@ function ShareMenuMock() {
 
 function AddDialogMock() {
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
+    <div aria-hidden className="rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
       <div className="flex items-center justify-between px-4 py-2.5">
         <div className="flex items-center gap-3">
           <span
@@ -121,7 +122,7 @@ function AddDialogMock() {
 function StepCaption({ n, children }: { n: number; children: React.ReactNode }) {
   return (
     <p className="mb-1.5 text-[13px] font-medium text-slate-600 dark:text-slate-300">
-      <span className="mr-1.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-sky-600 text-[11px] font-bold text-white">
+      <span className="mr-1.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-sky-700 text-[11px] font-bold text-white">
         {n}
       </span>
       {children}
@@ -142,7 +143,7 @@ function TextSteps({ steps }: { steps: React.ReactNode[] }) {
 }
 
 const BODY = "text-sm leading-snug text-slate-700 dark:text-slate-200";
-const PRIMARY_BTN = "pressable w-full rounded-xl bg-sky-600 py-2.5 text-sm font-medium text-white hover:bg-sky-700";
+const PRIMARY_BTN = "pressable min-h-11 w-full rounded-xl bg-sky-700 py-2.5 text-sm font-medium text-white hover:bg-sky-800";
 
 export function InstallSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [installEvent, setInstallEvent] = useState<InstallPromptEvent | null>(null);
@@ -183,7 +184,7 @@ export function InstallSheet({ open, onClose }: { open: boolean; onClose: () => 
       await navigator.clipboard.writeText(window.location.href);
       setCopyLabel("Copied. Paste it in your browser");
     } catch {
-      setCopyLabel("Press and hold the address to copy it");
+      setCopyLabel("Press and hold the address above");
     }
     setTimeout(() => setCopyLabel("Copy link"), 3000);
   }
@@ -228,6 +229,7 @@ export function InstallSheet({ open, onClose }: { open: boolean; onClose: () => 
               Tap the <span className="font-semibold">&middot;&middot;&middot;</span> or
               <span className={INLINE_ICON}>
                 <ShareIcon size={14} />
+                <span className="sr-only">Share</span>
               </span>
               menu in this app
             </>,
@@ -239,6 +241,9 @@ export function InstallSheet({ open, onClose }: { open: boolean; onClose: () => 
             </>,
           ]}
         />
+        <p className="select-all rounded-xl bg-slate-100 py-2.5 text-center text-sm font-medium dark:bg-slate-800">
+          topsailtraffic.com
+        </p>
         <button onClick={copyLink} className={PRIMARY_BTN}>
           {copyLabel}
         </button>
@@ -252,14 +257,16 @@ export function InstallSheet({ open, onClose }: { open: boolean; onClose: () => 
             Tap
             <span className={INLINE_ICON}>
               <PageMenuIcon size={15} />
+              <span className="sr-only">the page menu button</span>
             </span>
             by the address, then <span className="font-semibold">Share</span>
           </StepCaption>
           <BrowserBarMock />
-          <p className="mt-1.5 text-xs text-slate-400">
+          <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
             See a
             <span className={INLINE_ICON}>
               <ShareIcon size={13} />
+              <span className="sr-only">Share</span>
             </span>
             button instead? Tap that.
           </p>
@@ -292,7 +299,7 @@ export function InstallSheet({ open, onClose }: { open: boolean; onClose: () => 
             </>,
           ]}
         />
-        <p className="text-xs leading-relaxed text-slate-400">
+        <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
           Not in the list? Open this page in Safari and tap Get the app there.
         </p>
       </div>
@@ -324,23 +331,20 @@ export function InstallSheet({ open, onClose }: { open: boolean; onClose: () => 
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 backdrop-blur-sm sm:items-center sm:p-4"
-      onClick={onClose}
+    <Modal
+      labelledBy="install-title"
+      onClose={onClose}
+      className="items-end bg-slate-900/40 backdrop-blur-sm sm:items-center sm:p-4"
     >
       <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="install-title"
         className="animate-sheet-up max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-white p-5 shadow-xl dark:bg-slate-900 sm:rounded-3xl"
         style={{ paddingBottom: "calc(1.25rem + env(safe-area-inset-bottom, 0px))" }}
-        onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-1 flex items-center justify-between">
-          <h2 id="install-title" className="font-serif text-2xl">
+          <h2 id="install-title" tabIndex={-1} data-autofocus className="font-serif text-2xl outline-none">
             Get the app
           </h2>
-          <button onClick={onClose} aria-label="Close" className="text-lg text-slate-400 hover:text-slate-600">
+          <button onClick={onClose} aria-label="Close" className="-mr-2 grid h-11 w-11 place-items-center rounded-full text-lg text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200">
             ✕
           </button>
         </div>
@@ -354,10 +358,10 @@ export function InstallSheet({ open, onClose }: { open: boolean; onClose: () => 
 
         <button
           onClick={async () => {
-            if ((await sharePage()) === "copied") {
-              setShareLabel("Link copied");
-              setTimeout(() => setShareLabel("Share it with a friend"), 2000);
-            }
+            const result = await sharePage();
+            if (result === "shared") return;
+            setShareLabel(result === "copied" ? "Link copied" : "Send them to topsailtraffic.com");
+            setTimeout(() => setShareLabel("Share it with a friend"), result === "copied" ? 2000 : 8000);
           }}
           className="pressable mt-4 flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 py-2.5 text-sm font-medium text-slate-700 hover:border-sky-300 dark:border-slate-700 dark:text-slate-200 dark:hover:border-sky-700"
         >
@@ -365,6 +369,6 @@ export function InstallSheet({ open, onClose }: { open: boolean; onClose: () => 
           {shareLabel}
         </button>
       </div>
-    </div>
+    </Modal>
   );
 }

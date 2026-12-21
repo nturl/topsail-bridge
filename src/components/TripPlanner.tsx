@@ -282,7 +282,7 @@ export function TripPlanner({
 
       {/* Renter shortcuts (only when the page lets us flip direction) */}
       {onDirChange && satOffset != null && (
-        <div className="mb-3 flex gap-2" role="group" aria-label="Rental Saturday shortcuts">
+        <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="Rental Saturday shortcuts">
           <button
             type="button"
             onClick={() => quick("back")}
@@ -302,8 +302,8 @@ export function TripPlanner({
         </div>
       )}
 
-      {/* Day picker: seven equal columns, never scrolls */}
-      <div className="grid grid-cols-7 gap-1" role="group" aria-label="Pick a day">
+      {/* Day picker: seven equal columns, wrapping only when text is enlarged */}
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(1.9rem,1fr))] gap-1" role="group" aria-label="Pick a day">
         {days.map((d) => {
           const on = d.offset === offset;
           return (
@@ -315,14 +315,14 @@ export function TripPlanner({
               onClick={() => pickDay(d.offset)}
               className={`pressable relative flex min-h-11 flex-col items-center justify-center rounded-xl py-1.5 text-xs transition-colors ${
                 on
-                  ? "bg-sky-600 text-white shadow-sm"
+                  ? "bg-sky-700 text-white shadow-sm"
                   : d.offset === 0
                     ? "bg-sky-50 text-sky-800 ring-1 ring-sky-300 ring-inset dark:bg-sky-950 dark:text-sky-200 dark:ring-sky-700"
                     : "bg-slate-100 text-slate-600 hover:text-slate-900 dark:bg-slate-800 dark:text-slate-300 dark:hover:text-white"
               }`}
             >
               <span className="font-medium">{d.label}</span>
-              <span className={on ? "text-sky-100" : "text-slate-500 dark:text-slate-400"}>{d.dayNum}</span>
+              <span className={on ? "text-sky-100" : "text-slate-600 dark:text-slate-400"}>{d.dayNum}</span>
               {d.turnover && (
                 <span
                   aria-hidden
@@ -354,7 +354,7 @@ export function TripPlanner({
               }`}
             >
               <span className="font-medium">{w.label}</span>
-              <span className={on ? "opacity-75" : "text-slate-500 dark:text-slate-400"}>{w.range}</span>
+              <span className={on ? "opacity-75" : "text-slate-600 dark:text-slate-400"}>{w.range}</span>
             </button>
           );
         })}

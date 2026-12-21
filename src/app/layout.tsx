@@ -5,6 +5,7 @@ import "./globals.css";
 import { ServiceWorkerRegister } from "@/components/ServiceWorkerRegister";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteNav } from "@/components/SiteNav";
+import { SITE_URL } from "@/lib/seo";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -23,15 +24,11 @@ const instrumentSerif = Instrument_Serif({
   style: ["normal", "italic"],
 });
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://topsailtraffic.com";
-
+// Titles, canonical and share text are set per page (see lib/seo.ts), so a page
+// that forgets them never claims to be the home page.
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: "Topsail Traffic | Surf City Bridge Live Traffic & Cam",
-  description:
-    "When to leave (and return to) Topsail Island, NC. Live and predicted drive times across the Surf City bridge, live traffic cams on every approach, a 7-day trip planner, rip current risk, tides, and NCDOT alerts. Free, no ads.",
   applicationName: "Topsail Traffic",
-  alternates: { canonical: "/" },
   appleWebApp: {
     capable: true,
     title: "Topsail Traffic",
@@ -51,18 +48,6 @@ export const metadata: Metadata = {
   },
   formatDetection: {
     telephone: false,
-  },
-  openGraph: {
-    title: "Topsail Traffic",
-    description: "When to leave (and return to) Topsail Island, across the Surf City bridge.",
-    url: SITE_URL,
-    siteName: "Topsail Traffic",
-    type: "website",
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "Topsail Traffic",
-    description: "When to leave (and return to) Topsail Island, across the Surf City bridge.",
   },
 };
 
@@ -87,7 +72,7 @@ export default function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} ${instrumentSerif.variable} h-full antialiased`}
     >
       <body
-        className="min-h-full pb-[calc(52px+env(safe-area-inset-bottom,0px))] text-slate-900 md:pb-0 dark:text-slate-100"
+        className="min-h-full pb-[calc(52px+env(safe-area-inset-bottom,0px))] short:pb-0 text-slate-900 md:pb-0 dark:text-slate-100"
         style={{
           paddingTop: "env(safe-area-inset-top, 0px)",
           paddingLeft: "env(safe-area-inset-left, 0px)",
@@ -108,23 +93,6 @@ export default function RootLayout({
         <Script src="/_vercel/insights/script.js" strategy="afterInteractive" />
         {/* Pulse: Noel's own first-party analytics. */}
         <Script data-site="topsail" src="https://pulse-nturls-projects.vercel.app/p.js" strategy="afterInteractive" />
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{
-            __html: JSON.stringify({
-              "@context": "https://schema.org",
-              "@type": "WebApplication",
-              name: "Topsail Traffic",
-              url: "https://topsailtraffic.com",
-              description:
-                "Live and predicted traffic across the Surf City bridge: when to leave (and return to) Topsail Island, NC.",
-              applicationCategory: "TravelApplication",
-              operatingSystem: "Any",
-              offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
-              about: { "@type": "Place", name: "Surf City Bridge, Topsail Island, North Carolina" },
-            }),
-          }}
-        />
       </body>
     </html>
   );

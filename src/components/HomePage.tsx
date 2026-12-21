@@ -94,7 +94,10 @@ export function HomePage({ typical }: { typical: string }) {
     // otherwise reopen on the direction used last time.
     try {
       const q = new URLSearchParams(window.location.search).get("dir");
-      if (q === "back" || q === "out") setDirection(q);
+      if (q === "back" || q === "out") {
+        setDirection(q);
+        localStorage.setItem(DIR_KEY, q); // still there after a trip to the cams tab
+      }
       else if (localStorage.getItem(DIR_KEY) === "back") setDirection("back");
     } catch {
       /* ignore */
@@ -155,7 +158,7 @@ export function HomePage({ typical }: { typical: string }) {
       setOffline(cachedAt > 0);
     } catch {
       if (id !== forecastReqRef.current) return;
-      setError("Couldn't load traffic right now. Try refresh.");
+      setError("Couldn't load live traffic.");
     } finally {
       if (id === forecastReqRef.current) setLoading(false);
     }
@@ -256,11 +259,22 @@ export function HomePage({ typical }: { typical: string }) {
     };
   }
 
+  function refreshNow() {
+    fetchForecast(active, direction);
+    fetchConditions();
+  }
+
   function chooseDirection(d: Direction) {
     track("direction", { dir: d });
     setDirection(d);
     try {
       localStorage.setItem(DIR_KEY, d);
+      // A ?dir= link would override the choice on reload, so keep it current.
+      const url = new URL(window.location.href);
+      if (url.searchParams.has("dir")) {
+        url.searchParams.set("dir", d);
+        window.history.replaceState(null, "", url);
+      }
     } catch {
       /* ignore */
     }
@@ -303,10 +317,11 @@ export function HomePage({ typical }: { typical: string }) {
       <button
         onClick={async () => {
           track("share", { dir: direction, live: forecast?.now != null });
-          if ((await sharePage(liveShare())) === "copied") {
-            setShareLabel("Copied");
-            setTimeout(() => setShareLabel("Share"), 2000);
-          }
+          const result = await sharePage(liveShare());
+          if (result === "shared") return;
+          // Some in-app browsers block both; showing the address is still a way to pass it on.
+          setShareLabel(result === "copied" ? "Copied" : "topsailtraffic.com");
+          setTimeout(() => setShareLabel("Share"), result === "copied" ? 2000 : 8000);
         }}
         className={PILL_BTN}
       >
@@ -336,8 +351,8 @@ export function HomePage({ typical }: { typical: string }) {
   );
 
   return (
-    <main className="mx-auto w-full max-w-5xl px-5 py-8 md:py-12 xl:max-w-6xl">
-      <header className="mb-5 animate-fade-up">
+    <main className="mx-auto w-full max-w-5xl px-5 py-4 md:py-12 short:py-3 xl:max-w-6xl">
+      <header className="mb-4 animate-fade-up md:mb-5">
         <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
             <HeaderMark />
@@ -345,29 +360,29 @@ export function HomePage({ typical }: { typical: string }) {
           </div>
           <div className="hidden shrink-0 items-center gap-2 sm:flex">{headerPills}</div>
         </div>
-        <p className="mt-1.5 text-sm text-slate-500 dark:text-slate-400">
-          When to leave (and return to) Topsail Island.
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400 short:hidden">
+          Live Surf City bridge traffic for Topsail Island, NC.
         </p>
-        <div className="mt-2.5 flex items-center gap-2 sm:hidden">{headerPills}</div>
+        <div className="mt-2.5 flex flex-wrap items-center gap-2 sm:hidden">{headerPills}</div>
       </header>
 
       {/* Route control */}
-      <div className="mb-5 animate-fade-up space-y-3 lg:flex lg:items-center lg:gap-4 lg:space-y-0">
+      <div className="mb-4 animate-fade-up space-y-3 short:flex short:items-center short:gap-3 short:space-y-0 lg:mb-5 lg:flex lg:items-center lg:gap-4 lg:space-y-0">
         <button
           onClick={() => setEditing(true)}
           className="pressable flex w-full items-center lg:flex-1 gap-3 rounded-2xl border border-slate-200/70 bg-white px-4 py-3 text-left shadow-[0_1px_2px_rgba(2,6,23,0.04),0_12px_32px_-24px_rgba(2,6,23,0.25)] transition-colors hover:border-sky-300 dark:border-white/10 dark:bg-slate-900 dark:hover:border-sky-700"
         >
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:text-sky-400">
+          <span className="hidden h-9 w-9 shrink-0 place-items-center min-[380px]:grid rounded-full bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:text-sky-400">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M12 21s-7-5.5-7-11a7 7 0 1 1 14 0c0 5.5-7 11-7 11z" />
               <circle cx="12" cy="10" r="2.5" />
             </svg>
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block text-[11px] uppercase tracking-wide text-slate-400">
+            <span className="block text-[11px] uppercase tracking-wide text-slate-500 dark:text-slate-400">
               {isDefault ? "The bridge crossing" : "Your route"}
             </span>
-            <span className="block truncate font-medium text-slate-800 dark:text-slate-100">
+            <span className="block font-medium text-slate-800 dark:text-slate-100">
               {isDefault
                 ? direction === "out"
                   ? "Surf City → Hampstead"
@@ -375,7 +390,7 @@ export function HomePage({ typical }: { typical: string }) {
                 : `${from.label} → ${to.label}`}
             </span>
           </span>
-          <span className="shrink-0 text-sm font-medium text-sky-600 dark:text-sky-400">
+          <span className="shrink-0 text-sm font-medium text-sky-700 dark:text-sky-400">
             {isDefault ? "Change" : "Edit"}
           </span>
         </button>
@@ -384,7 +399,7 @@ export function HomePage({ typical }: { typical: string }) {
           <div className="relative inline-grid grid-cols-2 rounded-full border border-slate-200/70 bg-white p-0.5 text-sm shadow-[0_1px_2px_rgba(2,6,23,0.04)] dark:border-white/10 dark:bg-slate-900">
             <span
               aria-hidden
-              className={`absolute inset-y-0.5 left-0.5 w-[calc(50%-2px)] rounded-full bg-sky-600 shadow-sm transition-transform duration-300 ease-out ${
+              className={`absolute inset-y-0.5 left-0.5 w-[calc(50%-2px)] rounded-full bg-sky-700 shadow-sm transition-transform duration-300 ease-out ${
                 direction === "back" ? "translate-x-full" : ""
               }`}
             />
@@ -393,7 +408,7 @@ export function HomePage({ typical }: { typical: string }) {
                 key={dval}
                 onClick={() => chooseDirection(dval)}
                 aria-pressed={direction === dval}
-                className={`relative z-10 rounded-full px-4 py-3 font-medium transition-colors duration-300 ${
+                className={`relative z-10 rounded-full px-4 py-3 font-medium short:whitespace-nowrap transition-colors duration-300 ${
                   direction === dval
                     ? "text-white"
                     : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
@@ -403,27 +418,48 @@ export function HomePage({ typical }: { typical: string }) {
               </button>
             ))}
           </div>
-          {isDefault && (
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Surf City to Hampstead, the crossing we measure.{" "}
-              <button onClick={() => setEditing(true)} className="font-medium text-sky-700 underline-offset-2 hover:underline dark:text-sky-400">
-                Set your own route
-              </button>{" "}
-              for door-to-door times.
-            </p>
-          )}
         </div>
       </div>
 
       <AlertBanner data={conditions} />
 
-      {error && <p className="mb-4 text-sm text-rose-600 dark:text-rose-400">{error}</p>}
+      <div role="alert">
+        {error && (
+          <div className="mb-4 flex items-center justify-between gap-3 text-sm text-rose-700 dark:text-rose-400">
+            <p>{error}</p>
+            <button onClick={refreshNow} className={PILL_BTN}>
+              Try again
+            </button>
+          </div>
+        )}
+      </div>
 
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start">
           {/* The decision (verdict + next 3 hours) stays in view on desktop while
               the cams and planning tools scroll beside it. */}
           <div className="space-y-5 lg:sticky lg:top-6">
-            <Hero forecast={forecast} conditions={conditions} loading={loading} />
+            <Hero
+              forecast={forecast}
+              conditions={conditions}
+              loading={loading}
+              failed={!forecast && error != null}
+              measuredRoute={isDefault}
+            />
+            {isDefault && (
+              <p className="px-1 text-xs text-slate-500 dark:text-slate-400">
+                Surf City to Hampstead, the crossing we measure.{" "}
+                <button onClick={() => setEditing(true)} className="font-medium text-sky-700 underline-offset-2 hover:underline dark:text-sky-400">
+                  Set your own route
+                </button>{" "}
+                for door-to-door times.
+              </p>
+            )}
+            {!forecast && !error && (
+              <div aria-hidden className={`${CARD} h-[286px]`}>
+                <p className={LABEL}>Next 3 hours</p>
+                <div className="mt-3 h-52 rounded-xl bg-slate-100 motion-safe:animate-pulse dark:bg-slate-800" />
+              </div>
+            )}
             {hasCurve && forecast && (
               <section className={CARD} style={{ animationDelay: "120ms" }}>
                 <div className="mb-1 flex items-center justify-between">
@@ -470,11 +506,8 @@ export function HomePage({ typical }: { typical: string }) {
 
       <section className="mt-3 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
         <button
-          onClick={() => {
-            fetchForecast(active, direction);
-            fetchConditions();
-          }}
-          className="hover:text-slate-600 dark:hover:text-slate-200"
+          onClick={refreshNow}
+          className="-ml-2 inline-flex min-h-11 items-center px-2 hover:text-slate-700 dark:hover:text-slate-200"
         >
           ↻ Refresh
         </button>
@@ -488,6 +521,7 @@ export function HomePage({ typical }: { typical: string }) {
         <TipJar source="home" />
       </div>
 
+      <div role="status">
       {offline && (
         <div className="pointer-events-none fixed inset-x-0 bottom-[calc(68px+env(safe-area-inset-bottom,0px))] z-40 flex justify-center md:bottom-5">
           <span className="rounded-full bg-slate-900/90 px-3.5 py-1.5 text-xs font-medium text-white shadow-lg backdrop-blur dark:bg-white/90 dark:text-slate-900">
@@ -496,6 +530,7 @@ export function HomePage({ typical }: { typical: string }) {
           </span>
         </div>
       )}
+      </div>
 
       <RouteEditor
         open={editing}

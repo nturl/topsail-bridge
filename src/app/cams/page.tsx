@@ -1,26 +1,23 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { CameraGrid } from "@/components/Cameras";
 import { PageHeader } from "@/components/PageHeader";
 import { TipJar } from "@/components/TipJar";
+import { pageMetadata } from "@/lib/seo";
 import { ISLAND_CAMERA_MODE } from "@/lib/camera-config";
 
 const ISLAND_CAM_EMBEDDED = ISLAND_CAMERA_MODE !== "link";
 
-export const metadata: Metadata = {
+export const metadata = pageMetadata({
+  path: "/cams",
   title: "Topsail Island Traffic Cameras & Surf City Bridge Cam (Live)",
   description: ISLAND_CAM_EMBEDDED
     ? "Live island-side and NCDOT traffic cameras on the routes to Topsail Island. Free, no sign-up."
     : "Live NCDOT traffic cameras on the routes to Topsail Island, plus a direct link to Surfchex's Surf City bridge roundabout cam. Free, no sign-up.",
-  alternates: { canonical: "/cams" },
-  openGraph: {
-    title: "Topsail Island traffic cams, live",
-    description: ISLAND_CAM_EMBEDDED
-      ? "Live island-side and NCDOT cameras on the way to Topsail Island."
-      : "Live NCDOT cameras on the way to Topsail Island, plus the Surf City bridge cam on Surfchex.",
-    url: "/cams",
-  },
-};
+  shareTitle: "Topsail Island traffic cams, live",
+  shareDescription: ISLAND_CAM_EMBEDDED
+    ? "Live island-side and NCDOT cameras on the way to Topsail Island."
+    : "Live NCDOT cameras on the way to Topsail Island, plus the Surf City bridge cam on Surfchex.",
+});
 
 const CARD =
   "rounded-3xl border border-slate-200/70 bg-white p-5 shadow-[0_1px_2px_rgba(2,6,23,0.04),0_16px_40px_-24px_rgba(2,6,23,0.25)] dark:border-white/10 dark:bg-slate-900 dark:shadow-[0_16px_40px_-24px_rgba(0,0,0,0.8)]";
@@ -98,7 +95,7 @@ const FAQ = [
   },
   {
     q: "Are there traffic cameras in North Topsail Beach or at the NC-210 bridge?",
-    a: "No. NCDOT operates no cameras between Surf City and Jacksonville, including the North Topsail high-rise bridge. The closest views of the north end are beach cams like the Seaview Pier camera linked below.",
+    a: "No. NCDOT operates no cameras between Surf City and Jacksonville, including the North Topsail high-rise bridge. The closest views of the north end are beach cams like the Seaview Pier camera linked above.",
   },
   {
     q: "How often do the NCDOT cameras update?",
@@ -175,13 +172,13 @@ export default function CamsPage() {
         <div className="mt-4 flex flex-wrap gap-3">
           <Link
             href="/"
-            className="pressable inline-flex items-center rounded-full bg-sky-600 px-4 py-2 text-[13px] font-semibold text-white shadow-sm hover:bg-sky-700"
+            className="pressable inline-flex min-h-11 items-center rounded-full bg-sky-700 px-4 py-2 text-[13px] font-semibold text-white shadow-sm hover:bg-sky-800"
           >
             See live drive times
           </Link>
           <Link
             href="/best-time-to-leave"
-            className="pressable inline-flex items-center rounded-full border border-sky-200 bg-white px-4 py-2 text-[13px] font-semibold text-sky-700 shadow-sm hover:border-sky-300 dark:border-sky-500/30 dark:bg-slate-900 dark:text-sky-400"
+            className="pressable inline-flex min-h-11 items-center rounded-full border border-sky-200 bg-white px-4 py-2 text-[13px] font-semibold text-sky-700 shadow-sm hover:border-sky-300 dark:border-sky-500/30 dark:bg-slate-900 dark:text-sky-400"
           >
             Best time to leave →
           </Link>
