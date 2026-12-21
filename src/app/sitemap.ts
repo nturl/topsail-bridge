@@ -45,5 +45,11 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: "monthly",
       priority: 0.5,
     },
+    {
+      url: "https://topsailtraffic.com/guest-card",
+      lastModified: new Date("2026-12-21"),
+      changeFrequency: "monthly",
+      priority: 0.5,
+    },
   ];
 }

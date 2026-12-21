@@ -20,6 +20,7 @@ const checks = [
   ["best-time page", "/best-time-to-leave", async (r) => (await r.text()).includes("When to cross, day by day")],
   ["holidays page", "/holidays", async (r) => (await r.text()).includes("Holiday dates for the next year")],
   ["history page", "/swing-bridge-history", async (r) => r.ok],
+  ["guest card page", "/guest-card", async (r) => (await r.text()).includes("Leaving the island, hour by hour")],
   ["camera health", "/api/cams", async (r) => {
     const j = await r.json();
     return Array.isArray(j.cams) && j.cams.length >= 4 && j.cams.some((c) => c.live);

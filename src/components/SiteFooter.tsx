@@ -8,6 +8,7 @@ const LINKS = [
   { href: "/best-time-to-leave", label: "Best time to leave" },
   { href: "/holidays", label: "Holiday traffic" },
   { href: "/swing-bridge-history", label: "Swing bridge history" },
+  { href: "/guest-card", label: "Rental fridge card" },
 ];
 
 // Server-rendered on every page: gives each page crawlable internal links and

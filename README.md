@@ -19,6 +19,7 @@ Live and predicted drive times across the Surf City bridge onto and off Topsail 
 | `/best-time-to-leave`: static heatmap + FAQ built from measured data | `src/app/best-time-to-leave/page.tsx` |
 | `/holidays`: the next holiday and what was logged last time, every reading from past holidays against an ordinary week, and dates for the next year | `src/app/holidays/page.tsx`, `src/lib/holidays.ts`, `src/components/HolidayDay.tsx`, `src/data/holidays.json` |
 | `/swing-bridge-history`: SEO/FAQ page on the old swing bridge the current span replaced | `src/app/swing-bridge-history/page.tsx` |
+| `/guest-card`: printable one-page (or half-page) fridge card for rental hosts, with check-out and check-in advice from measured data (summer readings only when `measured.json` has a `seasons.summer` split, otherwise the pooled numbers with a caveat) and a QR code to the live number. What the host types stays in `localStorage` (`bw.guestcard.v1`) | `src/app/guest-card/page.tsx`, `src/components/GuestCard.tsx`, `src/lib/guest-card.ts` |
 | Add-to-home-screen install flow (native prompt on Chrome/Android, step-by-step mock for iOS Safari, share link) | `src/components/InstallSheet.tsx` |
 | Offline shell: versioned service worker; last-seen data renders with its real age when the network is down, and unvisited pages get `public/offline.html` | `public/sw.js`, `src/components/ServiceWorkerRegister.tsx` |
 | Phone bottom tab bar (Now / Cams / Best times) | `src/components/SiteNav.tsx` |
