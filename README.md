@@ -17,6 +17,7 @@ Live and predicted drive times across the Surf City bridge onto and off Topsail 
 | 7-day trip planner and weekly heatmap, blending real cron readings with a Mapbox-predicted "typical week" for routes with no history yet | `src/components/TripPlanner.tsx`, `src/components/Heatmap.tsx`, `src/app/api/history/route.ts` |
 | `/plan`: "be there by" planner. Works back from an arrival time (next 14 days) to a leave-by time on the saved route or the measured crossing, with a cushion, a shareable URL, an `.ics` reminder and a Google Calendar link | `src/app/plan/page.tsx`, `src/components/ArrivePlanner.tsx`, `src/lib/arrive.ts`, `src/lib/calendar.ts`, `src/lib/saved-route.ts` |
 | `/best-time-to-leave`: static heatmap + FAQ built from measured data | `src/app/best-time-to-leave/page.tsx` |
+| `/holidays`: the next holiday and what was logged last time, every reading from past holidays against an ordinary week, and dates for the next year | `src/app/holidays/page.tsx`, `src/lib/holidays.ts`, `src/components/HolidayDay.tsx`, `src/data/holidays.json` |
 | `/swing-bridge-history`: SEO/FAQ page on the old swing bridge the current span replaced | `src/app/swing-bridge-history/page.tsx` |
 | Add-to-home-screen install flow (native prompt on Chrome/Android, step-by-step mock for iOS Safari, share link) | `src/components/InstallSheet.tsx` |
 | Offline shell: versioned service worker; last-seen data renders with its real age when the network is down, and unvisited pages get `public/offline.html` | `public/sw.js`, `src/components/ServiceWorkerRegister.tsx` |
@@ -91,6 +92,7 @@ The GitHub Actions workflows deploy nothing themselves; they only commit data. `
 | `src/lib/forecast.ts`, `mapbox.ts`, `geo.ts`, `places.ts`, `heat.ts` | Forecast building, Mapbox calls, service-area/quantization, canonical route, heat-scale math |
 | `scripts/poll.mjs` | 30-minute cron logger (run by `poll.yml`) |
 | `scripts/summarize-log.mjs` | Folds `data/log.ndjson` into `src/data/measured.json` |
+| `scripts/summarize-holidays.mjs` | Folds each finished holiday in the log into `src/data/holidays.json` with an ordinary-week baseline. Not in the cron: run it by hand after a holiday, and again about 3 weeks later when the baseline is complete |
 | `scripts/seed-typical.mjs` | One-time typical-week seed via Mapbox `depart_at` predictions |
 | `scripts/fb-post.mjs` | Facebook Page poster (run by `fb-post.yml`) |
 | `scripts/smoke.mjs` | Post-deploy smoke test (`npm run smoke`) |

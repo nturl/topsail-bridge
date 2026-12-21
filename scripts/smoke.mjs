@@ -10,6 +10,7 @@ const checks = [
   ["plan page", "/plan", async (r) => (await r.text()).includes("Be there by")],
   ["cams page", "/cams", async (r) => (await r.text()).includes("traffic cams")],
   ["best-time page", "/best-time-to-leave", async (r) => (await r.text()).includes("When to cross, day by day")],
+  ["holidays page", "/holidays", async (r) => (await r.text()).includes("Holiday dates for the next year")],
   ["history page", "/swing-bridge-history", async (r) => r.ok],
   ["camera health", "/api/cams", async (r) => {
     const j = await r.json();
