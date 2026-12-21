@@ -7,6 +7,7 @@ Live and predicted drive times across the Surf City bridge onto and off Topsail 
 | Feature | Where |
 |---|---|
 | Live + 3-hour forecast with a Clear/Slow/Heavy verdict graded against a clear run (free-flow), and a "go now" / "hold off, saves N min" call; thresholds scale with route length | `src/components/Hero.tsx`, `src/lib/call.ts`, `src/lib/forecast.ts`, `src/app/api/forecast/route.ts` |
+| "About 4 min slower than a usual Fri at 5p": the live reading against the measured median for the same Eastern weekday and hour, on the measured crossing only. Says nothing when offline, stale, thinly sampled or in storm mode, or when it would argue with the headline, and never says "slower" March to September unless `/api/history` sends seasonal medians (`season`) | `src/lib/usual.ts`, `src/components/UsualLine.tsx` |
 | First visit shows the measured Surf City <-> Hampstead crossing; a user-set route (any two points, one-tap town presets) is saved per device | `src/app/page.tsx`, `src/components/RouteEditor.tsx`, `src/lib/places.ts`, `localStorage` key `bw.route.v1` |
 | Off/To the island direction toggle, remembered per device (`bw.dir.v1`), deep-linkable via `/?dir=back` and PWA shortcuts | `src/app/page.tsx`, `src/app/manifest.ts` |
 | Conditions strip: temperature, wind and gusts, NWS rip current risk, surf and water temp, sunrise/sunset, next two tides, NCDOT/DriveNC incidents on the corridor, beach parking and swim-advisory links | `src/components/Conditions.tsx`, `src/app/api/conditions/route.ts` |
