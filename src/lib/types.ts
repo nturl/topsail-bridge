@@ -34,6 +34,7 @@ export type Incident = {
   direction: string | null;
   description: string;
   severe?: boolean; // accident / full closure -> emphasized
+  near?: boolean; // on the Surf City to Hampstead stretch, not just an approach road
   when?: string | null; // set for upcoming (not yet active) events: "Fri 8:00a – 11:00p"
 };
 
@@ -77,6 +78,8 @@ export type ConditionsData = {
   beach?: Beach | null;
   storms?: StormWatch[];
   incidentsDown?: boolean; // both NCDOT feeds failed: unknown, not clear
+  workZonesOnly?: boolean; // the crash feed is missing: an empty list isn't "no crashes"
+  hazardsDown?: boolean; // an NWS or NHC call failed: unknown, not "no warnings"
 };
 
 // /api/history payload, shared by the heatmap and the trip planner.
@@ -91,6 +94,7 @@ export type HistoryCell = {
 export type HistoryData = {
   hours: number[];
   cells: HistoryCell[];
-  totalActual: number;
+  totalActual: number; // readings behind the cells above
   canonical: boolean;
+  season?: "summer" | "off"; // which part of the year the measured cells cover
 };

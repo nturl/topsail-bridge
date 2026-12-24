@@ -199,9 +199,10 @@ async function predictAt(coords: string, departStr: string): Promise<number | nu
   }
 }
 
-// Traffic rhythm is smooth hour to hour, so sample every 3 hours and fill the
-// rest by linear interpolation: 42 Mapbox calls per new route instead of 112.
-const SAMPLE_HOURS = [6, 9, 12, 15, 18, 21];
+// Sample six hours a day and fill the rest by linear interpolation: 42 Mapbox
+// calls per new route instead of 112. 10a and 4p are the summer peaks in the
+// measured log; sampling 9a and 3p instead missed them by up to 5 minutes.
+const SAMPLE_HOURS = [6, 10, 12, 16, 18, 21];
 
 export async function generateTypical(o: LngLat, d: LngLat): Promise<Record<string, Record<string, number>>> {
   const grid: Record<string, Record<string, number>> = {};

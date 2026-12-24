@@ -265,8 +265,8 @@ export function Heatmap({ data, dir }: { data: HistoryData | null; dir: "out" | 
 
       <p className="mt-2 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
         {data.canonical
-          ? `Based on ${data.totalActual.toLocaleString("en-US")} live readings. Times are medians for each hour.`
-          : "Predicted from Mapbox traffic patterns for your route."}
+          ? `Based on ${data.totalActual.toLocaleString("en-US")} live readings${data.season === "summer" ? " from summer (Memorial Day weekend to Labor Day)" : data.season === "off" ? " from outside summer" : ""}. Times are medians for each hour.`
+          : "Predicted from Mapbox traffic patterns for your route, not measured. Predictions tend to run low on summer weekends."}
       </p>
     </div>
   );

@@ -1,19 +1,22 @@
 // Distills data/log.ndjson (the cron's live readings on the canonical
 // Surf City <-> Hampstead route) into src/data/measured.json: median minutes
-// per day-of-week x hour, both directions, plus sample metadata. The
-// /best-time-to-leave page renders from this at build time. Dependency-free.
+// per day-of-week x hour, both directions, plus sample metadata. The top level
+// pools every reading; `seasons` holds the same grids for summer and for the
+// rest of the year, which is what the site shows. Dependency-free.
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { seasonOf } from "../src/lib/season.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const lines = readFileSync(join(root, "data", "log.ndjson"), "utf8").split("\n");
 
-const byCell = { out: new Map(), back: new Map() };
-let n = 0;
-let firstAt = null;
-let lastAt = null;
+// Normal route length each way. A reading more than a mile off is a detour
+// (say, the bridge is closed and the route runs over another one), not a crossing.
+const EXPECTED_MI = { out: 4.8, back: 5.1 };
+let detours = 0;
 
+const readings = [];
 for (const line of lines) {
   const t = line.trim();
   if (!t) continue;
@@ -25,13 +28,13 @@ for (const line of lines) {
   }
   const dir = rec.dir === "back" ? "back" : "out";
   if (typeof rec.dow !== "number" || typeof rec.hod !== "number" || typeof rec.min !== "number") continue;
-  const key = `${rec.dow}:${rec.hod}`;
-  const arr = byCell[dir].get(key) ?? [];
-  arr.push(rec.min);
-  byCell[dir].set(key, arr);
-  n++;
-  if (!firstAt || rec.at < firstAt) firstAt = rec.at;
-  if (!lastAt || rec.at > lastAt) lastAt = rec.at;
+  const at = new Date(rec.at);
+  if (Number.isNaN(at.getTime())) continue;
+  if (typeof rec.mi === "number" && Math.abs(rec.mi - EXPECTED_MI[dir]) > 1) {
+    detours++;
+    continue;
+  }
+  readings.push({ dir, dow: rec.dow, hod: rec.hod, min: rec.min, at: rec.at, season: seasonOf(at) });
 }
 
 function median(a) {
@@ -40,20 +43,31 @@ function median(a) {
   return s.length % 2 ? s[m] : Math.round((s[m - 1] + s[m]) / 2);
 }
 
-const out = {};
-const back = {};
-for (let dow = 0; dow < 7; dow++) {
-  out[dow] = {};
-  back[dow] = {};
-}
-for (const [dir, grid] of [
-  ["out", out],
-  ["back", back],
-]) {
-  for (const [key, vals] of byCell[dir]) {
-    const [dow, hod] = key.split(":");
-    grid[dow][hod] = { min: median(vals), n: vals.length };
+function summarize(rows) {
+  const grids = { out: {}, back: {} };
+  const cells = { out: {}, back: {} };
+  let firstAt = null;
+  let lastAt = null;
+  for (const r of rows) {
+    ((cells[r.dir][r.dow] ??= {})[r.hod] ??= []).push(r.min);
+    if (!firstAt || r.at < firstAt) firstAt = r.at;
+    if (!lastAt || r.at > lastAt) lastAt = r.at;
   }
+  for (const dir of ["out", "back"]) {
+    for (let dow = 0; dow < 7; dow++) {
+      grids[dir][dow] = Object.fromEntries(
+        Object.entries(cells[dir][dow] ?? {}).map(([hod, vals]) => [hod, { min: median(vals), n: vals.length }]),
+      );
+    }
+  }
+  return { samples: rows.length, firstAt, lastAt, ...grids };
+}
+
+const { samples: n, firstAt, lastAt, out, back } = summarize(readings);
+const seasons = {};
+for (const s of ["summer", "off"]) {
+  const rows = readings.filter((r) => r.season === s);
+  if (rows.length) seasons[s] = summarize(rows);
 }
 
 const data = {
@@ -64,6 +78,7 @@ const data = {
   route: "Surf City <-> Harris Teeter (Hampstead), across the Surf City bridge",
   out,
   back,
+  seasons,
 };
 
 const outPath = join(root, "src", "data", "measured.json");
@@ -81,4 +96,4 @@ if (existsSync(outPath)) {
 }
 mkdirSync(join(root, "src", "data"), { recursive: true });
 writeFileSync(outPath, JSON.stringify(data, null, 2));
-console.log(`wrote src/data/measured.json (${n} readings, ${firstAt} .. ${lastAt})`);
+console.log(`wrote src/data/measured.json (${n} readings, ${firstAt} .. ${lastAt}; ${detours} detour(s) left out)`);

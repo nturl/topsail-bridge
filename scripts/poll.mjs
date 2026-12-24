@@ -4,6 +4,7 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { cadenceFor } from "../src/lib/season.mjs";
 
 const TOKEN = process.env.MAPBOX_TOKEN;
 if (!TOKEN) {
@@ -18,10 +19,27 @@ const TZ = "America/New_York";
 
 async function measure(coords) {
   const url = `https://api.mapbox.com/directions/v5/mapbox/driving-traffic/${coords}?overview=false&access_token=${TOKEN}`;
-  const r = await fetch(url);
-  if (!r.ok) return null;
-  const route = (await r.json())?.routes?.[0];
-  return route ? { min: Math.round(route.duration / 60), mi: Math.round((route.distance / 1609.34) * 10) / 10 } : null;
+  // One slow or refused request shouldn't cost the reading: three tries, and a
+  // failure in one direction never discards the other. Log the reason without
+  // the URL, which carries the token.
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      const r = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+      if (r.ok) {
+        const route = (await r.json())?.routes?.[0];
+        if (route?.duration > 0 && route?.distance > 0)
+          return { min: Math.round(route.duration / 60), mi: Math.round((route.distance / 1609.34) * 10) / 10 };
+        console.error(`attempt ${attempt}: no usable route in the response`);
+      } else {
+        console.error(`attempt ${attempt}: Mapbox answered ${r.status}`);
+        if (r.status === 401 || r.status === 403) return null; // a bad token won't fix itself
+      }
+    } catch (e) {
+      console.error(`attempt ${attempt}: ${e?.name ?? "request failed"}`);
+    }
+    if (attempt < 3) await new Promise((done) => setTimeout(done, attempt * 3000));
+  }
+  return null;
 }
 
 const dataDir = join(dirname(fileURLToPath(import.meta.url)), "..", "data");
@@ -30,11 +48,9 @@ const logPath = join(dataDir, "log.ndjson");
 
 // Runs come from the Vercel cron dispatch plus a GitHub schedule backup; when
 // several land close together, keep one reading per interval so the medians
-// aren't weighted toward whenever runs bunch up. Off-season (Dec 2026): one
-// reading per ~2 hours. Peak season (from March): 25 min, with vercel.json back
-// to every 30 min and the poll.yml backup back to "4,19,34,49 * * * *".
-const MIN_GAP_MS = 110 * 60_000;
+// aren't weighted toward whenever runs bunch up. The gap comes from season.mjs.
 const now = new Date();
+const MIN_GAP_MS = cadenceFor(now).gapMin * 60_000;
 if (existsSync(logPath)) {
   const last = readFileSync(logPath, "utf8").trimEnd().split("\n").pop();
   try {
@@ -48,8 +64,10 @@ if (existsSync(logPath)) {
   }
 }
 
-const out = await measure(`${O.lng},${O.lat};${D.lng},${D.lat}`);
-const back = await measure(`${D.lng},${D.lat};${O.lng},${O.lat}`);
+const [out, back] = await Promise.all([
+  measure(`${O.lng},${O.lat};${D.lng},${D.lat}`),
+  measure(`${D.lng},${D.lat};${O.lng},${O.lat}`),
+]);
 if (!out && !back) {
   console.error("No routes returned");
   process.exit(1);
@@ -71,3 +89,6 @@ for (const [dir, m] of [["out", out], ["back", back]]) {
   appendFileSync(logPath, JSON.stringify(rec) + "\n");
   console.log("logged", JSON.stringify(rec));
 }
+// Keep the good half, but let the workflow fail after it commits, so a
+// direction that has stopped answering gets noticed.
+if ((!out || !back) && process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, "partial=true\n");
