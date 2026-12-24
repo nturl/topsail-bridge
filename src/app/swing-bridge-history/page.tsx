@@ -1,19 +1,16 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHeader } from "@/components/PageHeader";
 import { TipJar } from "@/components/TipJar";
+import { pageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata = pageMetadata({
+  path: "/swing-bridge-history",
   title: "Surf City Swing Bridge History: What Happened to the Old Bridge?",
   description:
-    "The Surf City swing bridge opened in 1955 and closed for good in 2018, replaced by a new 65-foot high-rise span. Here's what happened to it, and why bridge openings aren't why traffic backs up on Topsail Island anymore.",
-  alternates: { canonical: "/swing-bridge-history" },
-  openGraph: {
-    title: "What happened to the Surf City swing bridge",
-    description: "The swing bridge opened in 1955, closed for good in 2018, and was replaced by a fixed high-rise span.",
-    url: "/swing-bridge-history",
-  },
-};
+    "The Surf City swing bridge opened in 1955 and closed for good in 2018, replaced by a new 65-foot high-rise span. What happened to it, and why traffic still backs up.",
+  shareTitle: "What happened to the Surf City swing bridge",
+  shareDescription: "The swing bridge opened in 1955, closed for good in 2018, and was replaced by a fixed high-rise span.",
+});
 
 const CARD =
   "rounded-3xl border border-slate-200/70 bg-white p-5 shadow-[0_1px_2px_rgba(2,6,23,0.04),0_16px_40px_-24px_rgba(2,6,23,0.25)] dark:border-white/10 dark:bg-slate-900 dark:shadow-[0_16px_40px_-24px_rgba(0,0,0,0.8)]";
@@ -93,15 +90,21 @@ export default function SwingBridgeHistoryPage() {
         <div className="mt-4 flex flex-wrap gap-3">
           <Link
             href="/"
-            className="pressable inline-flex items-center rounded-full bg-sky-600 px-4 py-2 text-[13px] font-semibold text-white shadow-sm hover:bg-sky-700"
+            className="pressable inline-flex min-h-11 items-center rounded-full bg-sky-700 px-4 py-2 text-[13px] font-semibold text-white shadow-sm hover:bg-sky-800"
           >
             See live drive times
           </Link>
           <Link
             href="/best-time-to-leave"
-            className="pressable inline-flex items-center rounded-full border border-sky-200 bg-white px-4 py-2 text-[13px] font-semibold text-sky-700 shadow-sm hover:border-sky-300 dark:border-sky-500/30 dark:bg-slate-900 dark:text-sky-400"
+            className="pressable inline-flex min-h-11 items-center rounded-full border border-sky-200 bg-white px-4 py-2 text-[13px] font-semibold text-sky-700 shadow-sm hover:border-sky-300 dark:border-sky-500/30 dark:bg-slate-900 dark:text-sky-400"
           >
             See when to leave →
+          </Link>
+          <Link
+            href="/cams"
+            className="pressable inline-flex min-h-11 items-center rounded-full border border-sky-200 bg-white px-4 py-2 text-[13px] font-semibold text-sky-700 shadow-sm hover:border-sky-300 dark:border-sky-500/30 dark:bg-slate-900 dark:text-sky-400"
+          >
+            Watch the cams →
           </Link>
         </div>
       </section>

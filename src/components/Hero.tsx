@@ -54,10 +54,14 @@ export function Hero({
   forecast,
   conditions,
   loading,
+  failed,
+  measuredRoute,
 }: {
   forecast: Forecast | null;
   conditions: ConditionsData | null;
   loading: boolean;
+  failed: boolean; // the last load failed and there is no earlier number to show
+  measuredRoute: boolean; // the default bridge crossing, not someone's own route
 }) {
   const call = buildCall(forecast, conditions);
   const now = forecast?.now ?? null;
@@ -69,42 +73,52 @@ export function Hero({
   const hi = lo != null && call.heavyAt != null ? Math.max(lo + Math.round(call.heavyAt * 1.35), worst ?? 0) : null;
   const hasGauge = now != null && lo != null && hi != null;
   const pct = hasGauge ? Math.max(0, Math.min(1, (now - lo) / (hi - lo))) * 100 : 50;
+  const unavailable = failed || (forecast != null && forecast.now == null);
+  const waiting = !forecast && !failed;
   const asOf = forecast ? new Date(forecast.generatedAt) : null;
 
   return (
-    <section className="relative animate-fade-up overflow-hidden rounded-3xl border border-slate-200/70 bg-white p-6 shadow-[0_1px_2px_rgba(2,6,23,0.04),0_16px_40px_-24px_rgba(2,6,23,0.25)] dark:border-white/10 dark:bg-slate-900 dark:shadow-[0_16px_40px_-24px_rgba(0,0,0,0.8)]">
+    <section
+      // Hold the loaded height while waiting, so the page doesn't jump when the number lands.
+      className={`relative animate-fade-up overflow-hidden rounded-3xl border border-slate-200/70 bg-white p-6 shadow-[0_1px_2px_rgba(2,6,23,0.04),0_16px_40px_-24px_rgba(2,6,23,0.25)] dark:border-white/10 dark:bg-slate-900 dark:shadow-[0_16px_40px_-24px_rgba(0,0,0,0.8)] ${waiting ? "min-h-[340px]" : ""}`}
+    >
       <div
         aria-hidden
         className="pointer-events-none absolute -right-16 -top-20 h-56 w-72 rounded-full blur-2xl"
         style={{ background: `radial-gradient(closest-side, ${GLOW[call.tone]}, transparent)`, transition: "background 0.8s ease" }}
       />
-      <div className="relative flex items-start justify-between">
+      <div className="relative flex flex-wrap items-start justify-between gap-2">
         <div>
-          <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-slate-400">Leave now</p>
+          <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-slate-500 dark:text-slate-400">Leave now</p>
           <div className="mt-1 flex items-end gap-2">
             <span className="font-serif text-6xl leading-none tabular-nums">
               {shownNow ?? (loading ? "··" : "—")}
             </span>
-            <span className="pb-1 text-lg text-slate-400">min</span>
+            <span className="pb-1 text-lg text-slate-500 dark:text-slate-400">min</span>
           </div>
-          {forecast?.distanceMi != null && asOf && (
-            <p className="mt-1 text-xs text-slate-400">
-              {forecast.distanceMi.toFixed(1)} mi door to door · live as of{" "}
-              {asOf.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/New_York" })}
-            </p>
-          )}
         </div>
         <span
           role="status"
-          className={`flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-sm font-medium ${PILL[call.tone]}`}
+          className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-medium ${PILL[call.tone]}`}
         >
           <span className="h-1.5 w-1.5 rounded-full bg-current opacity-70" />
-          {call.verdict}
+          {unavailable ? "No live time" : call.verdict}
         </span>
       </div>
 
+      {/* The answer sits right under the number, above the fold on small phones. */}
+      <p className="relative mt-3 text-[15px] font-medium leading-snug text-slate-800 dark:text-slate-100">
+        {unavailable ? "We can't get a live drive time right now. The cams below may still help." : call.headline}
+      </p>
+      {forecast?.distanceMi != null && asOf && now != null && (
+        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+          {forecast.distanceMi.toFixed(1)} mi{measuredRoute ? "" : " door to door"} · live as of{" "}
+          {asOf.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/New_York" })}
+        </p>
+      )}
+
       {hasGauge && (
-        <div className="mt-6">
+        <div className="mt-5">
           <div
             className="relative h-2 rounded-full"
             style={{ background: "linear-gradient(90deg,#16a34a,#eab308,#ef4444)" }}
@@ -114,7 +128,7 @@ export function Hero({
               style={{ left: `clamp(8px, ${pct}%, calc(100% - 8px))`, transition: "left 0.7s cubic-bezier(0.16,1,0.3,1)" }}
             />
           </div>
-          <div className="mt-1.5 flex justify-between text-[11px] text-slate-400">
+          <div className="mt-1.5 flex justify-between text-[11px] text-slate-500 dark:text-slate-400">
             <span>{lo} min · clear run</span>
             <span>{hi}+ min · heavy</span>
           </div>
@@ -136,11 +150,8 @@ export function Hero({
         </p>
       )}
 
-      <p className="mt-5 text-[15px] font-medium leading-snug text-slate-800 dark:text-slate-100">
-        {call.headline}
-      </p>
       {call.notes.length > 0 && (
-        <ul className="mt-2 space-y-1">
+        <ul className="mt-3 space-y-1">
           {call.notes.map((n, i) => (
             <li key={i} className="flex gap-2 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
               <span className="text-slate-300 dark:text-slate-600">·</span>

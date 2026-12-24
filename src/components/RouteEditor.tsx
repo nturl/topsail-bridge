@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Place } from "@/lib/types";
 import { ISLAND_PRESETS, MAINLAND_PRESETS, canonicalDir } from "@/lib/places";
 import { inServiceArea } from "@/lib/geo";
+import { Modal } from "@/components/Modal";
 
 // Geocoding costs Noel money per request, so the client only searches at 3+
 // characters, waits for a pause in typing, and remembers every answer for the
@@ -144,7 +145,7 @@ function Chips({
               onClick={() => onPick(p)}
               className={`pressable min-h-11 rounded-full border px-3.5 text-sm font-medium transition-colors ${FOCUS_RING} ${
                 on
-                  ? "border-sky-600 bg-sky-600 text-white"
+                  ? "border-sky-700 bg-sky-700 text-white"
                   : "border-slate-200 bg-white text-slate-700 hover:border-sky-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-sky-700"
               }`}
             >
@@ -250,6 +251,15 @@ function PlaceField({
     }, DEBOUNCE_MS);
   }
 
+  function onRestore() {
+    if (timer.current) clearTimeout(timer.current);
+    inflight.current?.abort();
+    setQ(value?.address ?? "");
+    setSugg([]);
+    setDirty(false);
+    setSearching(false);
+  }
+
   function pick(p: Place) {
     if (timer.current) clearTimeout(timer.current);
     inflight.current?.abort();
@@ -265,7 +275,7 @@ function PlaceField({
   function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
     if (e.key === "Escape") {
       if (open) {
-        e.stopPropagation(); // first Escape closes the list, the next closes the sheet
+        e.preventDefault(); // first Escape closes the list, the next closes the sheet
         setOpen(false);
       }
       return;
@@ -291,6 +301,7 @@ function PlaceField({
   }
 
   function locate() {
+    if (locating) return;
     setLocError(null);
     if (!navigator.geolocation) {
       setLocError("Location isn't available on this device.");
@@ -362,12 +373,18 @@ function PlaceField({
         // The list opens on a tap, typing or ArrowDown, not on focus alone, so
         // autofocus doesn't cover the preset chips.
         onClick={() => setOpen(true)}
-        onBlur={() => setTimeout(() => setOpen(false), 120)}
+        onBlur={() => {
+          setTimeout(() => setOpen(false), 120);
+          // Typed over a place but picked nothing: show the place still in
+          // effect, not text that submitting would silently ignore.
+          if (dirty && value) onRestore();
+        }}
         role="combobox"
         aria-expanded={showDropdown}
         aria-controls={listId}
         aria-autocomplete="list"
         aria-activedescendant={activeId}
+        aria-describedby={locError ? `${id}-error` : undefined}
         autoComplete="off"
         enterKeyHint={enterHint}
         placeholder="Search an address or place"
@@ -378,12 +395,16 @@ function PlaceField({
           <button
             type="button"
             onClick={locate}
-            disabled={locating}
-            className={`inline-flex min-h-11 items-center rounded text-xs text-sky-700 hover:underline disabled:opacity-50 dark:text-sky-400 ${FOCUS_RING}`}
+            aria-disabled={locating}
+            className={`inline-flex min-h-11 items-center rounded text-xs text-sky-700 hover:underline aria-disabled:opacity-50 dark:text-sky-400 ${FOCUS_RING}`}
           >
             {locating ? "Locating…" : "Use my current location"}
           </button>
-          {locError && <p className="text-xs text-rose-600 dark:text-rose-400">{locError}</p>}
+          {locError && (
+            <p id={`${id}-error`} role="alert" className="text-xs text-rose-700 dark:text-rose-400">
+              {locError}
+            </p>
+          )}
         </div>
       )}
       {showDropdown && (
@@ -518,29 +539,24 @@ export function RouteEditor({
   if (!open) return null;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 backdrop-blur-sm sm:items-center sm:p-4"
-      onClick={onClose}
+    <Modal
+      labelledBy="route-title"
+      onClose={onClose}
+      className="items-end bg-slate-900/40 backdrop-blur-sm sm:items-center sm:p-4"
     >
       <form
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="route-title"
         onSubmit={submit}
         onKeyDown={(e) => {
-          if (e.key === "Escape") onClose();
           // Enter with a missing end: jump to it instead of doing nothing.
-          else if (e.key === "Enter" && !e.defaultPrevented && !ready && e.target instanceof HTMLInputElement) {
+          if (e.key === "Enter" && !e.defaultPrevented && !ready && e.target instanceof HTMLInputElement) {
             e.preventDefault();
             focusField(!o ? "route-from" : "route-to");
           }
         }}
-        className="animate-sheet-up max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-white p-5 shadow-xl dark:bg-slate-900 sm:rounded-3xl"
-        style={{ paddingBottom: "calc(1.25rem + env(safe-area-inset-bottom, 0px))" }}
-        onClick={(e) => e.stopPropagation()}
+        className="animate-sheet-up max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-white p-5 pb-0 shadow-xl dark:bg-slate-900 sm:rounded-3xl"
       >
         <div className="mb-3 flex items-center justify-between">
-          <h2 id="route-title" className="font-serif text-2xl">
+          <h2 id="route-title" tabIndex={-1} data-autofocus className="font-serif text-2xl outline-none">
             Your route
           </h2>
           <button
@@ -592,26 +608,9 @@ export function RouteEditor({
           </p>
         )}
 
-        {formError && <p className="mt-3 text-xs text-rose-600 dark:text-rose-400">{formError}</p>}
+        {formError && <p role="alert" className="mt-3 text-xs text-rose-700 dark:text-rose-400">{formError}</p>}
 
-        <div className="mt-4 flex gap-3">
-          <button
-            type="submit"
-            disabled={!ready}
-            className={`pressable min-h-11 flex-1 rounded-xl bg-sky-600 py-2.5 text-sm font-medium text-white hover:bg-sky-700 disabled:bg-slate-200 disabled:text-slate-600 dark:disabled:bg-slate-800 dark:disabled:text-slate-400 ${FOCUS_RING}`}
-          >
-            {blocker ?? "Show drive times"}
-          </button>
-          <button
-            type="button"
-            onClick={onClose}
-            className={`min-h-11 rounded-xl px-4 py-2.5 text-sm text-slate-600 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 ${FOCUS_RING}`}
-          >
-            Cancel
-          </button>
-        </div>
-
-        <div className="mt-1 flex items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400">
+        <div className="mt-3 flex items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400">
           <span>Saved on this device. Flip direction on the main screen.</span>
           {onClear && (
             <button
@@ -623,7 +622,28 @@ export function RouteEditor({
             </button>
           )}
         </div>
+
+        {/* Stays in reach: the form is taller than a small phone. */}
+        <div
+          className="sticky bottom-0 -mx-5 mt-2 flex gap-3 border-t border-slate-200/70 bg-white px-5 pt-3 dark:border-white/10 dark:bg-slate-900"
+          style={{ paddingBottom: "calc(0.75rem + env(safe-area-inset-bottom, 0px))" }}
+        >
+          <button
+            type="submit"
+            disabled={!ready}
+            className={`pressable min-h-11 flex-1 rounded-xl bg-sky-700 py-2.5 text-sm font-medium text-white hover:bg-sky-800 disabled:bg-slate-200 disabled:text-slate-600 dark:disabled:bg-slate-800 dark:disabled:text-slate-400 ${FOCUS_RING}`}
+          >
+            {blocker ?? "Show drive times"}
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            className={`min-h-11 rounded-xl px-4 py-2.5 text-sm text-slate-600 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 ${FOCUS_RING}`}
+          >
+            Cancel
+          </button>
+        </div>
       </form>
-    </div>
+    </Modal>
   );
 }

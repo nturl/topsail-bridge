@@ -41,7 +41,7 @@ export function SiteNav() {
   return (
     <nav
       aria-label="Sections"
-      className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200/80 bg-white/90 backdrop-blur-md md:hidden dark:border-white/10 dark:bg-slate-950/90"
+      className="fixed inset-x-0 bottom-0 z-30 short:static border-t border-slate-200/80 bg-white/90 backdrop-blur-md md:hidden dark:border-white/10 dark:bg-slate-950/90"
       style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
     >
       <ul className="mx-auto flex max-w-md">
