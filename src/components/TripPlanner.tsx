@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import type { HistoryCell, HistoryData } from "@/lib/types";
 import { heatFill, heatScale, hourLabel } from "@/lib/heat";
 import { dayContext } from "@/lib/context";
@@ -486,6 +487,13 @@ export function TripPlanner({
       {day.ctxNote && (
         <p className="mt-2 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">{day.ctxNote}</p>
       )}
+
+      <Link
+        href={`/plan?dir=${dir}`}
+        className="mt-1 -mb-2 inline-flex min-h-11 items-center text-xs font-medium text-sky-700 underline-offset-2 hover:underline dark:text-sky-400"
+      >
+        Need to be there by a set time? See when to leave
+      </Link>
     </div>
   );
 }

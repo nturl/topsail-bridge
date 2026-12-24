@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { ConditionsData, Forecast } from "@/lib/types";
 import { buildCall, type Tone } from "@/lib/call";
 
@@ -51,10 +51,12 @@ const GLOW: Record<Tone, string> = {
 };
 
 export function Hero({
+  usual,
   forecast,
   conditions,
   loading,
 }: {
+  usual?: ReactNode; // how this compares with the usual crossing
   forecast: Forecast | null;
   conditions: ConditionsData | null;
   loading: boolean;
@@ -135,6 +137,7 @@ export function Hero({
           )}
         </p>
       )}
+      {usual}
 
       <p className="mt-5 text-[15px] font-medium leading-snug text-slate-800 dark:text-slate-100">
         {call.headline}

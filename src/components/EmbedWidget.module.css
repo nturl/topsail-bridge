@@ -1,0 +1,242 @@
+/* The widget picks its theme from a URL option, not only from the visitor's
+   system, so it uses its own variables instead of Tailwind's dark: variant. */
+.root {
+  --bg: #fff;
+  --line: #e2e8f0;
+  --text: #0f172a;
+  --muted: #64748b;
+  --link: #0369a1;
+  --link-bg: #f0f9ff;
+  --emerald: #065f46;
+  --emerald-bg: #d1fae5;
+  --amber: #92400e;
+  --amber-bg: #fef3c7;
+  --rose: #9f1239;
+  --rose-bg: #ffe4e6;
+  --slate: #334155;
+  --slate-bg: #f1f5f9;
+  color-scheme: light;
+
+  /* Fills the frame and covers the layout's body background and tab bar gap. */
+  position: fixed;
+  inset: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.35;
+}
+
+.root[data-theme="dark"] {
+  --bg: #0f172a;
+  --line: #334155;
+  --text: #f1f5f9;
+  --muted: #94a3b8;
+  --link: #38bdf8;
+  --link-bg: #1e293b;
+  --emerald: #6ee7b7;
+  --emerald-bg: #113f3f;
+  --amber: #fcd34d;
+  --amber-bg: #42311f;
+  --rose: #fda4af;
+  --rose-bg: #461f36;
+  --slate: #cbd5e1;
+  --slate-bg: #1e293b;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  .root[data-theme="auto"] {
+    --bg: #0f172a;
+    --line: #334155;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --link: #38bdf8;
+    --link-bg: #1e293b;
+    --emerald: #6ee7b7;
+    --emerald-bg: #113f3f;
+    --amber: #fcd34d;
+    --amber-bg: #42311f;
+    --rose: #fda4af;
+    --rose-bg: #461f36;
+    --slate: #cbd5e1;
+    --slate-bg: #1e293b;
+    color-scheme: dark;
+  }
+}
+
+/* One direction only: hide the other row until the script takes it out. */
+.root[data-dir="out"] [data-row="back"],
+.root[data-dir="back"] [data-row="out"] {
+  display: none;
+}
+
+.title {
+  padding: 14px 16px 0;
+  font-family: var(--font-instrument), Georgia, serif;
+  font-size: 22px;
+  line-height: 1.15;
+}
+
+.body {
+  flex: 1 0 auto;
+}
+
+.rows {
+  padding: 0 16px;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  align-items: center;
+  padding: 10px 0;
+}
+.row + .row {
+  border-top: 1px solid var(--line);
+}
+
+.label {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.time {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  white-space: nowrap;
+}
+.minutes {
+  font-family: var(--font-instrument), Georgia, serif;
+  font-size: 46px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.unit {
+  font-size: 14px;
+  color: var(--muted);
+}
+.row:not([data-state="live"]) .minutes {
+  color: var(--muted);
+}
+
+.pill {
+  justify-self: start;
+  border-radius: 999px;
+  padding: 2px 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--slate);
+  background: var(--slate-bg);
+}
+.pill[data-tone="emerald"] {
+  color: var(--emerald);
+  background: var(--emerald-bg);
+}
+.pill[data-tone="amber"] {
+  color: var(--amber);
+  background: var(--amber-bg);
+}
+.pill[data-tone="rose"] {
+  color: var(--rose);
+  background: var(--rose-bg);
+}
+
+.detail {
+  grid-column: 1 / -1;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.message,
+.storm {
+  margin: 2px 16px 10px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.storm {
+  border-radius: 12px;
+  padding: 8px 12px;
+  font-size: 13px;
+  color: var(--rose);
+  background: var(--rose-bg);
+}
+
+.note {
+  padding: 0 16px 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* A storm needs the room. With both directions on show the alert would repeat
+   three times, so the banner carries it for both rows. */
+.root[data-storm="true"] .note,
+.root[data-storm="true"][data-dir="both"] [data-state="live"] .pill {
+  display: none;
+}
+
+.root[data-storm="true"][data-dir="both"] .row {
+  padding-block: 5px;
+}
+
+/* Sticky, so a frame someone made too short still shows where to go. */
+.link {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  min-height: 44px;
+  padding: 6px 16px;
+  border-top: 1px solid var(--line);
+  background: var(--link-bg);
+  color: var(--link);
+  font-size: 13px;
+}
+.link:hover {
+  text-decoration: underline;
+}
+.link:focus-visible {
+  outline-color: var(--link);
+  outline-offset: -3px;
+}
+
+/* Wide frames go side by side: the two directions, or one and its advice. */
+@media (min-width: 480px) {
+  .title {
+    padding-top: 18px;
+    font-size: 26px;
+  }
+  .label {
+    font-size: 16px;
+  }
+  .minutes {
+    font-size: 72px;
+  }
+  .body {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .root[data-dir="both"] .rows {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .root[data-dir="both"] .row:first-child {
+    padding-right: 20px;
+  }
+  .root[data-dir="both"] .row + .row {
+    border-top: 0;
+    border-left: 1px solid var(--line);
+    padding-left: 20px;
+  }
+  .root:not([data-dir="both"]) .body {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+  }
+  .root:not([data-dir="both"]) .message {
+    font-size: 16px;
+  }
+}

@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, Instrument_Serif } from "next/font/google";
 import Script from "next/script";
 import "./globals.css";
+import { NotInEmbed } from "@/components/NotInEmbed";
 import { ServiceWorkerRegister } from "@/components/ServiceWorkerRegister";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteNav } from "@/components/SiteNav";
@@ -95,6 +96,7 @@ export default function RootLayout({
         }}
       >
         {children}
+        <NotInEmbed>
         <SiteFooter />
         <SiteNav />
         <ServiceWorkerRegister />
@@ -108,6 +110,7 @@ export default function RootLayout({
         <Script src="/_vercel/insights/script.js" strategy="afterInteractive" />
         {/* Pulse: Noel's own first-party analytics. */}
         <Script data-site="topsail" src="https://pulse-nturls-projects.vercel.app/p.js" strategy="afterInteractive" />
+        </NotInEmbed>
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{

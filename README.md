@@ -7,6 +7,7 @@ Live and predicted drive times across the Surf City bridge onto and off Topsail 
 | Feature | Where |
 |---|---|
 | Live + 3-hour forecast with a Clear/Slow/Heavy verdict graded against a clear run (free-flow), and a "go now" / "hold off, saves N min" call; thresholds scale with route length | `src/components/Hero.tsx`, `src/lib/call.ts`, `src/lib/forecast.ts`, `src/app/api/forecast/route.ts` |
+| "About 4 min slower than a usual Fri at 5p": the live reading against the measured median for the same Eastern weekday and hour, on the measured crossing only. Says nothing when offline, stale, thinly sampled or in storm mode, or when it would argue with the headline, and never says "slower" March to September unless `/api/history` sends seasonal medians (`season`) | `src/lib/usual.ts`, `src/components/UsualLine.tsx` |
 | First visit shows the measured Surf City <-> Hampstead crossing; a user-set route (any two points, one-tap town presets) is saved per device | `src/app/page.tsx`, `src/components/RouteEditor.tsx`, `src/lib/places.ts`, `localStorage` key `bw.route.v1` |
 | Off/To the island direction toggle, remembered per device (`bw.dir.v1`), deep-linkable via `/?dir=back` and PWA shortcuts | `src/app/page.tsx`, `src/app/manifest.ts` |
 | Conditions strip: temperature, wind and gusts, NWS rip current risk, surf and water temp, sunrise/sunset, next two tides, NCDOT/DriveNC incidents on the corridor, beach parking and swim-advisory links | `src/components/Conditions.tsx`, `src/app/api/conditions/route.ts` |
@@ -15,12 +16,16 @@ Live and predicted drive times across the Surf City bridge onto and off Topsail 
 | Island camera source, switchable by config: an authorized HLS stream, an approved Surfchex embed, or a link-out (default) | `src/lib/camera-config.ts`, `docs/cameras.md` |
 | Route map with congestion-colored overlay | `src/components/RouteMap.tsx`, `src/app/api/staticmap/route.ts` |
 | 7-day trip planner and weekly heatmap, blending real cron readings with a Mapbox-predicted "typical week" for routes with no history yet | `src/components/TripPlanner.tsx`, `src/components/Heatmap.tsx`, `src/app/api/history/route.ts` |
+| `/plan`: "be there by" planner. Works back from an arrival time (next 14 days) to a leave-by time on the saved route or the measured crossing, with a cushion, a shareable URL, an `.ics` reminder and a Google Calendar link | `src/app/plan/page.tsx`, `src/components/ArrivePlanner.tsx`, `src/lib/arrive.ts`, `src/lib/calendar.ts`, `src/lib/saved-route.ts` |
 | `/best-time-to-leave`: static heatmap + FAQ built from measured data | `src/app/best-time-to-leave/page.tsx` |
+| `/holidays`: the next holiday and what was logged last time, every reading from past holidays against an ordinary week, and dates for the next year | `src/app/holidays/page.tsx`, `src/lib/holidays.ts`, `src/components/HolidayDay.tsx`, `src/data/holidays.json` |
 | `/swing-bridge-history`: SEO/FAQ page on the old swing bridge the current span replaced | `src/app/swing-bridge-history/page.tsx` |
+| `/guest-card`: printable one-page (or half-page) fridge card for rental hosts, with check-out and check-in advice from measured data (summer readings only when `measured.json` has a `seasons.summer` split, otherwise the pooled numbers with a caveat) and a QR code to the live number. What the host types stays in `localStorage` (`bw.guestcard.v1`) | `src/app/guest-card/page.tsx`, `src/components/GuestCard.tsx`, `src/lib/guest-card.ts` |
 | Add-to-home-screen install flow (native prompt on Chrome/Android, step-by-step mock for iOS Safari, share link) | `src/components/InstallSheet.tsx` |
 | Offline shell: versioned service worker; last-seen data renders with its real age when the network is down, and unvisited pages get `public/offline.html` | `public/sw.js`, `src/components/ServiceWorkerRegister.tsx` |
 | Phone bottom tab bar (Now / Cams / Best times) | `src/components/SiteNav.tsx` |
 | Tip jar (Stripe payment link, visitor-chosen amount) | `src/components/TipJar.tsx` |
+| Embeddable live widget for rental companies and local businesses: `/embed` (iframe page, `?dir=out\|back`, `?theme=light\|dark`, no analytics, service worker or storage) and `/widget` (preview, options, copy-paste snippet). `/embed` is the only path other sites may frame | `src/app/embed/page.tsx`, `src/components/EmbedWidget.tsx`, `src/app/widget/page.tsx`, `src/components/WidgetBuilder.tsx`, `src/lib/embed.ts`, `next.config.ts` |
 | Scheduled Facebook Page posts (weekend outlook / turnover / return traffic) | `scripts/fb-post.mjs`, `.github/workflows/fb-post.yml` |
 
 ## How it works
@@ -90,6 +95,7 @@ The GitHub Actions workflows deploy nothing themselves; they only commit data. `
 | `src/lib/forecast.ts`, `mapbox.ts`, `geo.ts`, `places.ts`, `heat.ts` | Forecast building, Mapbox calls, service-area/quantization, canonical route, heat-scale math |
 | `scripts/poll.mjs` | 30-minute cron logger (run by `poll.yml`) |
 | `scripts/summarize-log.mjs` | Folds `data/log.ndjson` into `src/data/measured.json` |
+| `scripts/summarize-holidays.mjs` | Folds each finished holiday in the log into `src/data/holidays.json` with an ordinary-week baseline. Not in the cron: run it by hand after a holiday, and again about 3 weeks later when the baseline is complete |
 | `scripts/seed-typical.mjs` | One-time typical-week seed via Mapbox `depart_at` predictions |
 | `scripts/fb-post.mjs` | Facebook Page poster (run by `fb-post.yml`) |
 | `scripts/smoke.mjs` | Post-deploy smoke test (`npm run smoke`) |

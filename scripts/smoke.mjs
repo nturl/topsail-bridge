@@ -7,9 +7,20 @@ const CANON = "o=-77.5456,34.4273&d=-77.6052,34.4509";
 
 const checks = [
   ["home page", "/", async (r) => (await r.text()).includes("Topsail Traffic")],
+  ["plan page", "/plan", async (r) => (await r.text()).includes("Be there by")],
   ["cams page", "/cams", async (r) => (await r.text()).includes("traffic cams")],
+  ["widget page", "/widget", async (r) => r.headers.get("x-frame-options") === "SAMEORIGIN" && (await r.text()).includes("/embed")],
+  // The one page other sites may frame; a stray X-Frame-Options blanks every copy.
+  ["embed widget", "/embed", async (r) =>
+    !r.headers.has("x-frame-options") &&
+    (r.headers.get("content-security-policy") ?? "").includes("frame-ancestors *") &&
+    (await r.text()).includes("Surf City bridge")],
+  // Header rules ignore case; the site's 404 page must not be frameable here.
+  ["embed, other case", "/EMBED", async (r) => r.ok && (await r.text()).includes("Surf City bridge")],
   ["best-time page", "/best-time-to-leave", async (r) => (await r.text()).includes("When to cross, day by day")],
+  ["holidays page", "/holidays", async (r) => (await r.text()).includes("Holiday dates for the next year")],
   ["history page", "/swing-bridge-history", async (r) => r.ok],
+  ["guest card page", "/guest-card", async (r) => (await r.text()).includes("Leaving the island, hour by hour")],
   ["camera health", "/api/cams", async (r) => {
     const j = await r.json();
     return Array.isArray(j.cams) && j.cams.length >= 4 && j.cams.some((c) => c.live);
