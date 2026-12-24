@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { NCDOT_CAMS, isPlaceholder, snapshotUrl } from "@/lib/cams";
+import { NCDOT_CAMS, isPlaceholder, isWebPage, snapshotUrl } from "@/lib/cams";
 
 export type CamStatus = { id: string; live: boolean };
 
@@ -11,7 +11,7 @@ export async function GET() {
     NCDOT_CAMS.map(async ({ id }) => {
       try {
         const r = await fetch(snapshotUrl(id), { cache: "no-store", signal: AbortSignal.timeout(8000) });
-        if (!r.ok) return { id, live: false };
+        if (!r.ok || isWebPage(r)) return { id, live: false };
         const bytes = (await r.arrayBuffer()).byteLength;
         return { id, live: !isPlaceholder(bytes) };
       } catch {

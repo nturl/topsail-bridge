@@ -109,7 +109,14 @@ export function Heatmap({ data, dir }: { data: HistoryData | null; dir: "out" | 
       </div>
     );
   }
-  if (!data.cells.length) return null;
+  if (!data.cells.length) {
+    return (
+      <div>
+        {header}
+        <p className="text-sm text-slate-500 dark:text-slate-400">Couldn&apos;t load this route&apos;s weekly pattern. Check back in a few minutes.</p>
+      </div>
+    );
+  }
 
   const summary = weekSummary(data.cells, data.hours);
   const hours = data.hours;

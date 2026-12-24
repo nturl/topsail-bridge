@@ -82,6 +82,7 @@ The GitHub Actions workflows deploy nothing themselves; they only commit data. `
 | `src/app/api/forecast`, `/history`, `/conditions`, `/geocode`, `/cam`, `/staticmap` | Server routes proxying Mapbox, DriveNC/WZDx, NOAA tides, and Open-Meteo |
 | `src/app/best-time-to-leave`, `/swing-bridge-history`, `/cams` | Static and cam-focused pages |
 | `src/proxy.ts` | Blocks cross-site requests to `/api/*` (Next 16's renamed middleware) |
+| `src/app/version/route.ts` | The live deploy's build id (set in `next.config.ts`), so an installed app left open can spot a new deploy |
 | `src/components/Hero.tsx`, `src/lib/call.ts` | The verdict/headline logic |
 | `src/lib/cams.ts`, `src/components/Cameras.tsx`, `src/lib/camera-config.ts` | Camera lineup, health check, tabs/grid, and the island-stream watchdog |
 | `src/components/AlertBanner.tsx` | NWS/NHC alert banner and storm-mode links |

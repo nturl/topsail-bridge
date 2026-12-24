@@ -206,7 +206,8 @@ const SAMPLE_HOURS = [6, 9, 12, 15, 18, 21];
 export async function generateTypical(o: LngLat, d: LngLat): Promise<Record<string, Record<string, number>>> {
   const grid: Record<string, Record<string, number>> = {};
   for (let dow = 0; dow < 7; dow++) grid[dow] = {};
-  if (!TOKEN) return grid;
+  // Thrown, not returned: the caller caches what comes back for a week.
+  if (!TOKEN) throw new Error("typical week needs MAPBOX_TOKEN");
 
   const coords = `${o.lng},${o.lat};${d.lng},${d.lat}`;
   const now = nyParts(new Date());
@@ -233,7 +234,9 @@ export async function generateTypical(o: LngLat, d: LngLat): Promise<Record<stri
   }
   // A rate-limit blip would otherwise be cached as a hollow week for 7 days.
   // Throwing keeps unstable_cache from storing it; the caller falls back.
-  if (missing > tasks.length / 4) throw new Error("typical week incomplete");
+  // One failed batch covers a whole day, so also check that no day is hollow.
+  const hollow = Object.values(grid).some((day) => Object.keys(day).length < SAMPLE_HOURS.length / 2);
+  if (hollow || missing > tasks.length / 4) throw new Error("typical week incomplete");
 
   for (let dow = 0; dow < 7; dow++) {
     const day = grid[String(dow)];

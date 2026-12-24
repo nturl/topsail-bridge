@@ -4,7 +4,13 @@ import { dirname } from "node:path";
 
 const here = dirname(fileURLToPath(import.meta.url));
 
+// One value per deploy, compiled into the client and served at /version, so an
+// app left open can tell that a newer build is live. Kept in the environment
+// because Next loads this file again in its build workers, which inherit it.
+process.env.TT_BUILD_ID ||= process.env.VERCEL_DEPLOYMENT_ID || Date.now().toString(36);
+
 const nextConfig: NextConfig = {
+  env: { NEXT_PUBLIC_BUILD_ID: process.env.TT_BUILD_ID },
   turbopack: {
     root: here,
   },

@@ -262,7 +262,14 @@ export function TripPlanner({
       </div>
     );
   }
-  if (!data.cells.length) return null;
+  if (!data.cells.length) {
+    return (
+      <div>
+        {header}
+        <p className="text-sm text-slate-500 dark:text-slate-400">Couldn&apos;t load the trip planner for this route. Check back in a few minutes.</p>
+      </div>
+    );
+  }
 
   const sel = selHour != null ? (bars.find((b) => b.h === selHour && b.cell && !b.past) ?? null) : null;
   const dayDone = day.offset === 0 && bars.length > 0 && bars.every((b) => b.past || !b.cell);
