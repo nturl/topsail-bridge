@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono, Instrument_Serif } from "next/font/google";
+import { Geist, Instrument_Serif } from "next/font/google";
 import Script from "next/script";
 import "./globals.css";
 import { ServiceWorkerRegister } from "@/components/ServiceWorkerRegister";
@@ -11,16 +11,20 @@ const geistSans = Geist({
   subsets: ["latin"],
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
-
 const instrumentSerif = Instrument_Serif({
   variable: "--font-instrument",
   subsets: ["latin"],
   weight: "400",
-  style: ["normal", "italic"],
+});
+
+// Only the camera placeholder's 12px caption is italic, so don't preload it on
+// every page.
+const instrumentSerifItalic = Instrument_Serif({
+  variable: "--font-instrument-italic",
+  subsets: ["latin"],
+  weight: "400",
+  style: "italic",
+  preload: false,
 });
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://topsailtraffic.com";
@@ -84,7 +88,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} ${instrumentSerif.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${instrumentSerif.variable} ${instrumentSerifItalic.variable} h-full antialiased`}
     >
       <body
         className="min-h-full pb-[calc(52px+env(safe-area-inset-bottom,0px))] text-slate-900 md:pb-0 dark:text-slate-100"
