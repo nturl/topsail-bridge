@@ -2,8 +2,8 @@
 
 @theme inline {
   --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
   --font-serif: var(--font-instrument);
+  --font-serif-italic: var(--font-instrument-italic);
 }
 
 /* Coastal horizon backdrop: a faint sky band at the top that settles into the
