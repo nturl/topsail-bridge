@@ -21,6 +21,30 @@ function near(a: number, b: number): boolean {
   return Math.abs(a - b) < 0.01;
 }
 
+// The island's centerline, south to north: Topsail Beach, Surf City, North
+// Topsail Beach, New River Inlet. The nearest mainland spot we list (Roland Ave
+// at JH Batts Rd) is 1.9 km from it.
+const ISLAND_LINE: [number, number][] = [
+  [-77.655, 34.345],
+  [-77.630529, 34.365169],
+  [DEFAULT_ORIGIN.lng, DEFAULT_ORIGIN.lat],
+  [-77.458066, 34.475137],
+  [-77.348, 34.527],
+];
+const ISLAND_HALF_WIDTH_KM = 1.2;
+
+export function onIsland(p: LngLat): boolean {
+  const xy = ([lng, lat]: [number, number]) => [lng * 91.8, lat * 110.9]; // km at this latitude
+  const [px, py] = xy([p.lng, p.lat]);
+  return ISLAND_LINE.slice(1).some((end, i) => {
+    const [ax, ay] = xy(ISLAND_LINE[i]);
+    const [bx, by] = xy(end);
+    const t = ((px - ax) * (bx - ax) + (py - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2);
+    const k = Math.max(0, Math.min(1, t));
+    return Math.hypot(px - ax - k * (bx - ax), py - ay - k * (by - ay)) < ISLAND_HALF_WIDTH_KM;
+  });
+}
+
 // Which canonical orientation (if any) a route matches, so we can overlay the
 // measured cron data for it. Returns null for personalized routes.
 export function canonicalDir(o: LngLat, d: LngLat): "out" | "back" | null {

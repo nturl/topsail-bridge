@@ -138,8 +138,17 @@ function LiveVideo({
     let inst: Hls | null = null;
 
     const tryPlay = () => void video.play().catch(() => setPaused(true));
+    // Ends this attempt. The <video> leaves the page while the camera reads as
+    // down, so a player left running would report "live" into nothing.
+    let failed = false;
     const fail = () => {
-      if (!cancelled && !isBlocked) setStatus("offline");
+      if (cancelled || isBlocked || failed) return;
+      failed = true;
+      clearTimeout(startupTimer);
+      inst?.destroy();
+      inst = null;
+      hls.current = null;
+      setStatus("offline");
     };
     // Terminal: the promo slate buffers like any other video, so "loadeddata"
     // lands after we've already identified it and would flip us back to live.
@@ -167,7 +176,7 @@ function LiveVideo({
     // "live" means the feed is reachable and decoding, not that it's playing:
     // a browser blocking muted autoplay is a play-button case, not an outage.
     const onReady = () => {
-      if (isBlocked) return;
+      if (isBlocked || failed) return;
       started = true;
       retries.current = 0;
       lastTime.current = video.currentTime;
@@ -185,7 +194,7 @@ function LiveVideo({
 
     import("hls.js")
       .then(({ default: HlsCtor }) => {
-        if (cancelled) return;
+        if (cancelled || failed) return;
         if (HlsCtor.isSupported()) {
           inst = new HlsCtor({
             liveDurationInfinity: true,
@@ -589,10 +598,12 @@ function NcdotSnapshot({
   cam,
   fallback,
   onLiveChange,
+  onEngage,
 }: {
   cam: NcdotCam;
   fallback?: { label: string; onClick: () => void };
   onLiveChange?: (showing: boolean) => void;
+  onEngage?: () => void; // the visitor opened live video or the enlarged view
 }) {
   const state = useSnapshot(cam.id);
   const [zoom, setZoom] = useState(false);
@@ -602,6 +613,10 @@ function NcdotSnapshot({
   useEffect(() => {
     if (!hasFrame) setZoom(false);
   }, [hasFrame]);
+  const engaged = zoom || live != null;
+  useEffect(() => {
+    if (engaged) onEngage?.();
+  }, [engaged, onEngage]);
   const toMap = useCallback(() => {
     track("cam_live_fallback", { cam: cam.id });
     setLive("map");
@@ -712,6 +727,11 @@ export function Cameras() {
     setView(firstLiveKey);
   }, [firstLiveKey]);
 
+  // Watching a camera is picking it, so a late health check won't switch away.
+  const engage = useCallback(() => {
+    userPicked.current = true;
+  }, []);
+
   const choose = (k: CamKey) => {
     track("cam_select", { cam: k });
     userPicked.current = true;
@@ -763,6 +783,7 @@ export function Cameras() {
           cam={cam}
           fallback={nextLive ? { label: nextLive.label, onClick: () => choose(nextLive.key) } : undefined}
           onLiveChange={setInlineLive}
+          onEngage={engage}
         />
       ) : (
         <IslandView />
@@ -785,15 +806,26 @@ export function Cameras() {
   );
 }
 
-// Every camera at once, for /cams. Working cameras first, in route order.
+// Every camera at once, for /cams. Working cameras first, in route order. The
+// order is settled once, by the first health check: moving a card reloads its
+// live map, so it never changes again, or at all once someone is watching.
 export function CameraGrid() {
   const status = useCamStatus();
-  const ordered = status ? [...NCDOT_CAMS].sort((a, b) => Number(!!status[b.id]) - Number(!!status[a.id])) : NCDOT_CAMS;
+  const [ordered, setOrdered] = useState(NCDOT_CAMS);
+  const settled = useRef(false);
+  const settle = useCallback(() => {
+    settled.current = true;
+  }, []);
+  useEffect(() => {
+    if (!status || settled.current) return;
+    settled.current = true;
+    setOrdered([...NCDOT_CAMS].sort((a, b) => Number(!!status[b.id]) - Number(!!status[a.id])));
+  }, [status]);
   return (
     <div className="grid gap-5 sm:grid-cols-2">
       {ordered.map((c) => (
         <figure key={c.id}>
-          <NcdotSnapshot cam={c} />
+          <NcdotSnapshot cam={c} onEngage={settle} />
           <figcaption className="mt-2 text-sm leading-snug">
             <span className="font-medium text-slate-800 dark:text-slate-100">{c.label}.</span>{" "}
             <span className="text-slate-500 dark:text-slate-400">{c.caption}</span>

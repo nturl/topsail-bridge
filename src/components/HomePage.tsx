@@ -18,7 +18,7 @@ import { coordParam } from "@/lib/geo";
 import { HeaderMark } from "@/components/HeaderMark";
 import { TipJar } from "@/components/TipJar";
 import { AlertBanner } from "@/components/AlertBanner";
-import { DEFAULT_DEST, DEFAULT_ORIGIN, canonicalDir } from "@/lib/places";
+import { DEFAULT_DEST, DEFAULT_ORIGIN, canonicalDir, onIsland } from "@/lib/places";
 
 const LS_KEY = "bw.route.v1";
 const DIR_KEY = "bw.dir.v1";
@@ -30,6 +30,10 @@ type Direction = "out" | "back";
 // crossing: it is the route the cron measures, so first-time visitors get real
 // numbers instead of a setup screen.
 const DEFAULT_ROUTE: Route = { origin: DEFAULT_ORIGIN, dest: DEFAULT_DEST };
+
+// Shown when the weekly pattern can't be loaded, so the cards say so instead of
+// pulsing forever.
+const NO_HISTORY: HistoryData = { canonical: false, hours: [], cells: [], totalActual: 0 };
 
 function validPlace(p: unknown): p is Place {
   const x = p as Partial<Place> | null | undefined;
@@ -44,12 +48,37 @@ function validPlace(p: unknown): p is Place {
   );
 }
 
+// A saved route runs from the island outward, because "out" means leaving the
+// island everywhere (toggle, planner, app shortcuts). A trip entered the other
+// way round is stored flipped and opened in the "back" direction.
+function orient(origin: Place, dest: Place): { route: Route; direction: Direction } {
+  return onIsland(dest) && !onIsland(origin)
+    ? { route: { origin: dest, dest: origin }, direction: "back" }
+    : { route: { origin, dest }, direction: "out" };
+}
+
+function save(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    /* ignore */
+  }
+}
+
 function loadRoute(): Route | null {
   try {
     const raw = localStorage.getItem(LS_KEY);
     if (raw) {
       const r = JSON.parse(raw) as Route;
-      if (validPlace(r?.origin) && validPlace(r?.dest)) return r;
+      if (validPlace(r?.origin) && validPlace(r?.dest)) {
+        const { route, direction } = orient(r.origin, r.dest);
+        if (direction === "out") return r;
+        // Saved mainland-first by an older version: flip it once, along with
+        // the remembered direction, so the same trip stays on screen.
+        save(LS_KEY, JSON.stringify(route));
+        save(DIR_KEY, localStorage.getItem(DIR_KEY) === "back" ? "out" : "back");
+        return route;
+      }
     }
   } catch {
     /* ignore */
@@ -198,12 +227,14 @@ export function HomePage({ typical }: { typical: string }) {
       })
       .then((j) => {
         if (id !== historyReqRef.current) return;
-        if (!j || !Array.isArray(j.cells)) throw new Error("history");
+        if (!j || !Array.isArray(j.cells) || !j.cells.length) throw new Error("history");
         setHistory(j as HistoryData);
       })
       .catch(() => {
         // Retried when the connection returns or the tab becomes visible.
-        if (id === historyReqRef.current) historyFailedRef.current = true;
+        if (id !== historyReqRef.current) return;
+        historyFailedRef.current = true;
+        setHistory((prev) => prev ?? NO_HISTORY);
       });
   }, []);
 
@@ -259,22 +290,17 @@ export function HomePage({ typical }: { typical: string }) {
   function chooseDirection(d: Direction) {
     track("direction", { dir: d });
     setDirection(d);
-    try {
-      localStorage.setItem(DIR_KEY, d);
-    } catch {
-      /* ignore */
-    }
+    save(DIR_KEY, d);
   }
 
   function applyRoute(origin: Place, dest: Place) {
     track("route_set", { canonical: canonicalDir(origin, dest) != null });
-    const r = { origin, dest };
-    setRoute(r);
-    try {
-      localStorage.setItem(LS_KEY, JSON.stringify(r));
-    } catch {
-      /* ignore */
-    }
+    // Show the trip exactly as entered, whichever direction was on before.
+    const next = orient(origin, dest);
+    setRoute(next.route);
+    setDirection(next.direction);
+    save(LS_KEY, JSON.stringify(next.route));
+    save(DIR_KEY, next.direction);
   }
 
   function clearRoute() {
@@ -284,6 +310,7 @@ export function HomePage({ typical }: { typical: string }) {
     setError(null);
     setUpdatedAt(null);
     setDirection("out");
+    save(DIR_KEY, "out");
     setEditing(false);
     try {
       localStorage.removeItem(LS_KEY);
@@ -499,8 +526,8 @@ export function HomePage({ typical }: { typical: string }) {
 
       <RouteEditor
         open={editing}
-        origin={route?.origin ?? null}
-        dest={route?.dest ?? null}
+        origin={route ? from : null}
+        dest={route ? to : null}
         onApply={applyRoute}
         onClear={route ? clearRoute : undefined}
         onClose={() => setEditing(false)}

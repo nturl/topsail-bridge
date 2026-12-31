@@ -62,11 +62,11 @@ export function Hero({
   const call = buildCall(forecast, conditions);
   const now = forecast?.now ?? null;
   const shownNow = useCountUp(now);
-  const worst = forecast?.worst?.minutes ?? null;
   // The gauge runs from a clear run to well past "heavy", on the same scale
-  // the verdict uses, so a green "Clear" can never sit at the red end.
+  // the verdict uses, so the dot and the verdict always agree. A bad stretch
+  // later in the window must not stretch it.
   const lo = call.base;
-  const hi = lo != null && call.heavyAt != null ? Math.max(lo + Math.round(call.heavyAt * 1.35), worst ?? 0) : null;
+  const hi = lo != null && call.heavyAt != null ? lo + Math.round(call.heavyAt * 1.35) : null;
   const hasGauge = now != null && lo != null && hi != null;
   const pct = hasGauge ? Math.max(0, Math.min(1, (now - lo) / (hi - lo))) * 100 : 50;
   const asOf = forecast ? new Date(forecast.generatedAt) : null;

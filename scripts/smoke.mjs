@@ -1,9 +1,12 @@
-// Post-deploy smoke test: hits every page and API route once and checks the
+// Post-deploy smoke test: hits every page and public API route once and checks the
 // response shape, so a broken deploy shows up in a minute instead of on a
 // Saturday. Usage: node scripts/smoke.mjs [base-url]  (default: production).
-// Costs about one Mapbox forecast build, on the shared canonical route.
+// Costs about one Mapbox forecast build on the shared canonical route, plus one
+// static map and one search. /api/cron/poll is left out: calling it starts a poll.
 const BASE = (process.argv[2] ?? "https://topsailtraffic.com").replace(/\/$/, "");
 const CANON = "o=-77.5456,34.4273&d=-77.6052,34.4509";
+
+const isImage = async (r) => (r.headers.get("content-type") ?? "").startsWith("image/");
 
 const checks = [
   ["home page", "/", async (r) => (await r.text()).includes("Topsail Traffic")],
@@ -12,12 +15,12 @@ const checks = [
   ["history page", "/swing-bridge-history", async (r) => r.ok],
   ["camera health", "/api/cams", async (r) => {
     const j = await r.json();
-    return Array.isArray(j.cams) && j.cams.length >= 4 && j.cams.some((c) => c.live);
+    return Array.isArray(j.cams) && j.cams.length >= 4 && j.cams.filter((c) => c.live).length >= 2;
   }],
-  ["camera snapshot", "/api/cam?id=6157&t=smoke", async (r) => (r.headers.get("content-type") ?? "").startsWith("image/")],
+  ["camera snapshot", "/api/cam?id=6157&t=smoke", isImage],
   ["conditions", "/api/conditions", async (r) => {
     const j = await r.json();
-    return Array.isArray(j.incidents) && Array.isArray(j.alerts) && "beach" in j && "weather" in j;
+    return Array.isArray(j.incidents) && Array.isArray(j.alerts) && !j.incidentsDown && "beach" in j && j.weather != null;
   }],
   ["history (measured)", `/api/history?${CANON}`, async (r) => {
     const j = await r.json();
@@ -25,8 +28,10 @@ const checks = [
   }],
   ["forecast", `/api/forecast?${CANON}`, async (r) => {
     const j = await r.json();
-    return typeof j.now === "number" && j.points.length > 1;
+    return typeof j.now === "number" && j.points.filter((p) => p.minutes != null).length > 6;
   }],
+  ["route map", `/api/staticmap?${CANON}`, isImage],
+  ["place search", "/api/geocode?q=food%20lion", async (r) => (await r.json()).results.length > 0],
   ["manifest", "/manifest.webmanifest", async (r) => (await r.json()).shortcuts?.length >= 4],
   ["service worker", "/sw.js", async (r) => (await r.text()).includes("addEventListener")],
   ["offline page", "/offline.html", async (r) => r.ok],

@@ -83,6 +83,11 @@ export function snapshotUrl(id: string): string {
   return `https://www.drivenc.gov/map/Cctv/${id}`;
 }
 
+// An error page served with a 200 is not a picture, whatever its size.
+export function isWebPage(r: Response): boolean {
+  return (r.headers.get("content-type") ?? "").includes("text/html");
+}
+
 // A down camera comes back as a stand-in graphic, not an error: statewide cams
 // serve a 15,136-byte "no live feed" PNG, and the Wilmington signal cams a
 // ~4 KB dark frame. Real frames run 30 KB and up, even at night.

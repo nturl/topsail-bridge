@@ -1,18 +1,18 @@
 "use client";
 
 import { useEffect } from "react";
+import "@/lib/install-prompt"; // listens for the install prompt on every page
 
-// Names the worker's caches; a new value per deploy makes every deploy install
-// a fresh worker that drops the old caches (see public/sw.js). Vercel exposes
-// these at build time; locally the worker isn't registered at all.
-const SW_VERSION = (
-  process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA ||
-  process.env.NEXT_PUBLIC_VERCEL_URL ||
-  "1"
-).slice(0, 12);
+// Names the worker's page cache; a new value per deploy makes every deploy
+// install a fresh worker (see public/sw.js and next.config.ts).
+const BUILD_ID = process.env.NEXT_PUBLIC_BUILD_ID || "1";
 
-// Home-screen apps can sit in the background for days without a navigation,
-// which is the only time browsers check for a new worker on their own.
+const register = (version: string) =>
+  navigator.serviceWorker.register(`/sw.js?v=${encodeURIComponent(version)}`, { updateViaCache: "none" });
+
+// Home-screen apps can sit in the background for days without a navigation, so
+// ask the server which build is live. registration.update() can't answer that:
+// it refetches the old URL, whose bytes rarely change between deploys.
 const UPDATE_CHECK_MS = 30 * 60 * 1000;
 
 export function ServiceWorkerRegister() {
@@ -28,10 +28,17 @@ export function ServiceWorkerRegister() {
       return;
     }
 
-    let reg: ServiceWorkerRegistration | undefined;
-    sw.register(`/sw.js?v=${encodeURIComponent(SW_VERSION)}`, { updateViaCache: "none" })
-      .then((r) => (reg = r))
-      .catch(() => {});
+    register(BUILD_ID).catch(() => {});
+
+    const checkForDeploy = async () => {
+      try {
+        const r = await fetch("/version", { cache: "no-store" });
+        const live = r.ok ? (await r.text()).trim() : "";
+        if (/^[\w-]{1,64}$/.test(live) && live !== BUILD_ID) await register(live);
+      } catch {
+        /* offline: the next return checks again */
+      }
+    };
 
     // A new deploy's worker took over. This page may still reference chunks
     // the new deploy doesn't serve, so reload once, but never mid-glance: do it
@@ -40,6 +47,10 @@ export function ServiceWorkerRegister() {
     let hadController = Boolean(sw.controller);
     let reloadPending = false;
     let lastCheck = Date.now();
+    // With no signal a reload can only lose what is on screen, so wait.
+    const reload = () => {
+      if (navigator.onLine) location.reload();
+    };
     const onControllerChange = () => {
       if (!hadController) {
         // First claim of a page opened with no worker; later ones are deploys.
@@ -48,16 +59,16 @@ export function ServiceWorkerRegister() {
       }
       if (reloadPending) return;
       reloadPending = true;
-      if (document.visibilityState === "hidden") location.reload();
+      if (document.visibilityState === "hidden") reload();
     };
     const onVisibility = () => {
       if (reloadPending) {
-        location.reload();
+        reload();
         return;
       }
       if (document.visibilityState === "visible" && Date.now() - lastCheck > UPDATE_CHECK_MS) {
         lastCheck = Date.now();
-        reg?.update().catch(() => {});
+        void checkForDeploy();
       }
     };
     sw.addEventListener("controllerchange", onControllerChange);

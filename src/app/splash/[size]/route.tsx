@@ -5,7 +5,7 @@ import { ImageResponse } from "next/og";
 // declare in layout.tsx; all are prerendered at build.
 export const dynamic = "force-static";
 
-export const SPLASH_SIZES = [
+const SPLASH_SIZES = [
   "1320x2868", // iPhone 16/17 Pro Max (440x956 @3x)
   "1290x2796", // iPhone 14/15 Pro Max, 15/16 Plus (430x932 @3x)
   "1284x2778", // iPhone 12/13 Pro Max (428x926 @3x)
