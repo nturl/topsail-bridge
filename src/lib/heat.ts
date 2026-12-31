@@ -13,6 +13,20 @@ export function heatColor(t: number): string {
   return `hsl(${h}, ${s}%, ${l}%)`;
 }
 
+// Text color that stays readable on heatColor(t): white on the light greens is
+// only about 2:1, so they take dark text until the scale gets dark enough.
+export function heatText(t: number): string {
+  const [h, s, l] = heatHSL(t);
+  const a = (s / 100) * Math.min(l / 100, 1 - l / 100);
+  const lum = [0, 8, 4].reduce((sum, n, i) => {
+    const k = (n + h / 30) % 12;
+    const c = l / 100 - a * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+    const lin = c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    return sum + lin * [0.2126, 0.7152, 0.0722][i];
+  }, 0);
+  return lum > 0.18 ? "#020617" : "#ffffff";
+}
+
 // CSS background for one cell or bar. Measured readings are solid; predicted
 // ones are diagonal stripes over a light tint of the same color, so "this is
 // a guess" never depends on opacity (which already means other things).

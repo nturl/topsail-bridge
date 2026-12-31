@@ -6,6 +6,9 @@
   --font-serif: var(--font-instrument);
 }
 
+/* A phone held sideways: too short for a fixed tab bar and a tall header. */
+@custom-variant short (@media (max-height: 450px) and (max-width: 1023px));
+
 /* Coastal horizon backdrop: a faint sky band at the top that settles into the
    page color. Body keeps no bg- utility so these rules own the background. */
 body {
@@ -60,7 +63,8 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .animate-fade-up,
   .animate-sheet-up,
-  .animate-pulse {
+  .animate-pulse,
+  .animate-ping {
     animation: none;
   }
   *,

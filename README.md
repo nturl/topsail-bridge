@@ -63,7 +63,7 @@ npm run summarize               # rebuild src/data/measured.json from the log
 | `DRIVENC_KEY` | no | Keyed DriveNC event feed for incident alerts (`src/app/api/conditions/route.ts`); without it the route falls back to the keyless WZDx work-zone feed. |
 | `NEXT_PUBLIC_AUTHORIZED_ISLAND_HLS_URL` | no | HTTPS `.m3u8` for an island camera you have rights to embed; takes priority over Surfchex (`src/lib/camera-config.ts`). Build-time only — redeploy after changing. |
 | `NEXT_PUBLIC_SURFCHEX_EMBED_APPROVED` | no | Set to `"true"` only once Surfchex has approved the embed; otherwise the Island tab stays link-only. Build-time only. |
-| `NEXT_PUBLIC_SITE_URL` | no | Overrides the canonical URL used in metadata (`src/app/layout.tsx`); defaults to `https://topsailtraffic.com`. |
+| `NEXT_PUBLIC_SITE_URL` | no | Overrides the canonical URL used in metadata, sitemap and structured data (`src/lib/seo.ts`); defaults to `https://topsailtraffic.com`. |
 | `FB_PAGE_ID`, `FB_PAGE_TOKEN` | no | Facebook Page id and long-lived Page token for `scripts/fb-post.mjs`. See `docs/facebook-setup.md` for how to mint them. |
 
 Secrets live in GitHub Actions repo secrets (for the two workflows) and Vercel's project environment settings (for the deployed app) — never in the repo. See also `docs/cameras.md` (camera licensing/config detail) and `docs/outreach.md` (sponsorship material; not app config).
@@ -83,6 +83,8 @@ The GitHub Actions workflows deploy nothing themselves; they only commit data. `
 | `src/app/best-time-to-leave`, `/swing-bridge-history`, `/cams` | Static and cam-focused pages |
 | `src/proxy.ts` | Blocks cross-site requests to `/api/*` (Next 16's renamed middleware) |
 | `src/components/Hero.tsx`, `src/lib/call.ts` | The verdict/headline logic |
+| `src/lib/seo.ts`, `src/lib/share-card.tsx`, `opengraph-image.tsx` beside each page | Page titles, canonical and share text; the link-preview picture (never live numbers: Facebook caches it). A new page needs both |
+| `src/components/Modal.tsx` | The native dialog behind every sheet and the camera full-screen view |
 | `src/lib/cams.ts`, `src/components/Cameras.tsx`, `src/lib/camera-config.ts` | Camera lineup, health check, tabs/grid, and the island-stream watchdog |
 | `src/components/AlertBanner.tsx` | NWS/NHC alert banner and storm-mode links |
 | `src/components/InstallSheet.tsx` | Add-to-home-screen flow |

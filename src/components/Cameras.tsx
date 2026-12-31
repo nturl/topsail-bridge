@@ -4,6 +4,7 @@ import type Hls from "hls.js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ISLAND_CAMERA_MODE, ISLAND_HLS } from "@/lib/camera-config";
 import { NCDOT_CAMS, isPlaceholder, liveMapUrl, type NcdotCam } from "@/lib/cams";
+import { Modal } from "@/components/Modal";
 import { track } from "@/lib/track";
 
 // This feed's usual failure is silent, not loud: the player stays "playing"
@@ -473,30 +474,19 @@ function useCamStatus(): Record<string, boolean> | null {
 }
 
 function Lightbox({ src, alt, onClose }: { src: string; alt: string; onClose: () => void }) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={alt}
-      onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-3"
-    >
+    <Modal label={alt} onClose={onClose} className="items-center bg-black/90 p-3">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={src} alt={alt} className="max-h-full max-w-full rounded-lg object-contain" />
+      <img src={src} alt={alt} onClick={onClose} className="max-h-full w-full rounded-lg object-contain" />
       <button
         type="button"
         onClick={onClose}
         aria-label="Close camera view"
-        className="absolute right-4 top-[max(1rem,env(safe-area-inset-top))] grid h-10 w-10 place-items-center rounded-full bg-white/15 text-xl text-white backdrop-blur"
+        className="absolute right-4 top-[max(1rem,env(safe-area-inset-top))] grid h-11 w-11 place-items-center rounded-full bg-black/60 text-xl text-white backdrop-blur"
       >
         ×
       </button>
-    </div>
+    </Modal>
   );
 }
 
@@ -522,8 +512,9 @@ function LiveMap({ cam, onClose }: { cam: NcdotCam; onClose: () => void }) {
         </p>
         <button
           type="button"
+          autoFocus
           onClick={onClose}
-          className="pressable shrink-0 rounded-full bg-white px-3 py-1.5 font-semibold text-sky-800 shadow-sm dark:bg-slate-900 dark:text-sky-300"
+          className="pressable inline-flex min-h-11 shrink-0 items-center rounded-full bg-white px-3 py-1.5 font-semibold text-sky-800 shadow-sm dark:bg-slate-900 dark:text-sky-300"
         >
           Back to snapshot
         </button>
@@ -544,7 +535,7 @@ function LiveMap({ cam, onClose }: { cam: NcdotCam; onClose: () => void }) {
             aria-hidden
             className="pointer-events-none absolute left-1/2 top-[calc(50%-32px)] h-12 w-12 -translate-x-1/2 -translate-y-1/2"
           >
-            <span className="absolute inset-0 animate-ping rounded-full border-[3px] border-rose-500/80" />
+            <span className="absolute inset-0 motion-safe:animate-ping rounded-full border-[3px] border-rose-500/80" />
             <span className="absolute inset-1.5 rounded-full border-2 border-rose-500" />
           </span>
         )}
@@ -568,6 +559,7 @@ function InlineLive({ cam, poster, onFail, onClose }: { cam: NcdotCam & { hls: s
         <LiveVideo src={cam.hls} poster={poster} onFail={onFail} />
         <button
           type="button"
+          autoFocus
           onClick={onClose}
           className="pressable absolute bottom-2 right-2 inline-flex min-h-11 items-center rounded-full bg-white/95 px-3.5 py-1.5 text-xs font-semibold text-slate-900 shadow-lg hover:bg-white"
         >
@@ -598,6 +590,12 @@ function NcdotSnapshot({
   const [zoom, setZoom] = useState(false);
   const [live, setLive] = useState<null | "video" | "map">(null);
   const close = useCallback(() => setZoom(false), []);
+  // Leaving live video puts focus back on the button that started it.
+  const cameBack = useRef(false);
+  const stopLive = () => {
+    cameBack.current = true;
+    setLive(null);
+  };
   const hasFrame = typeof state === "object";
   useEffect(() => {
     if (!hasFrame) setZoom(false);
@@ -617,9 +615,9 @@ function NcdotSnapshot({
 
   if (live === "video" && cam.hls) {
     const poster = typeof state === "object" ? state.url : undefined;
-    return <InlineLive cam={{ ...cam, hls: cam.hls }} poster={poster} onFail={toMap} onClose={() => setLive(null)} />;
+    return <InlineLive cam={{ ...cam, hls: cam.hls }} poster={poster} onFail={toMap} onClose={stopLive} />;
   }
-  if (live) return <LiveMap cam={cam} onClose={() => setLive(null)} />;
+  if (live) return <LiveMap cam={cam} onClose={stopLive} />;
 
   if (state === "loading") {
     return <CamPlaceholder pulse subtitle="Loading camera view…" />;
@@ -638,7 +636,7 @@ function NcdotSnapshot({
         </svg>
         <div className="min-w-0 flex-1">
           <p className="font-medium text-slate-800 dark:text-slate-100">{cam.label} camera is offline</p>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <p className="text-xs text-slate-600 dark:text-slate-400">
             NCDOT isn&apos;t sending pictures right now. Drive times are still live.
           </p>
         </div>
@@ -646,12 +644,12 @@ function NcdotSnapshot({
           <button
             type="button"
             onClick={fallback.onClick}
-            className="pressable shrink-0 rounded-full bg-white px-3.5 py-2 text-xs font-semibold text-sky-800 shadow-sm dark:bg-slate-900 dark:text-sky-300"
+            className="pressable min-h-11 shrink-0 rounded-full bg-white px-3.5 py-2 text-xs font-semibold text-sky-800 shadow-sm dark:bg-slate-900 dark:text-sky-300"
           >
             Show {fallback.label}
           </button>
         ) : (
-          <a href={DRIVENC} target="_blank" rel="noreferrer" className="shrink-0 text-xs font-medium text-sky-700 hover:underline dark:text-sky-400">
+          <a href={DRIVENC} target="_blank" rel="noreferrer" className="inline-flex min-h-11 shrink-0 items-center text-xs font-medium text-sky-700 hover:underline dark:text-sky-400">
             Check DriveNC ↗
           </a>
         )}
@@ -674,6 +672,8 @@ function NcdotSnapshot({
       </span>
       <button
         type="button"
+        autoFocus={cameBack.current}
+        aria-label={`Watch live: ${cam.label}`}
         onClick={() => {
           track("cam_live", { cam: cam.id, mode: cam.hls ? "inline" : "map" });
           setLive(cam.hls ? "video" : "map");

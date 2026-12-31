@@ -48,7 +48,7 @@ export function Conditions({ data }: { data: ConditionsData | null }) {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h2 className="text-[11px] font-medium uppercase tracking-[0.08em] text-slate-400">On the bridge now</h2>
+        <h2 className="text-[11px] font-medium uppercase tracking-[0.08em] text-slate-500 dark:text-slate-400">On the bridge now</h2>
         <Link href="/cams" className="-my-3.5 py-3.5 text-xs font-medium text-sky-700 hover:underline dark:text-sky-400">
           All cams →
         </Link>
@@ -84,7 +84,7 @@ export function Conditions({ data }: { data: ConditionsData | null }) {
             target="_blank"
             rel="noreferrer"
             title="NWS Surf Zone Forecast for Surf City and Topsail Beach"
-            className={`rounded-full px-2.5 py-1 hover:opacity-80 ${RIP_TONE[beach.rip]}`}
+            className={`relative rounded-full px-2.5 py-1 after:absolute after:-inset-y-2.5 after:inset-x-0 hover:opacity-80 ${RIP_TONE[beach.rip]}`}
           >
             {beach.rip} rip risk
             {beach.next && beach.next.rip !== beach.rip ? `, ${beach.next.rip.toLowerCase()} ${beach.next.label}` : ""}
@@ -158,8 +158,8 @@ export function Conditions({ data }: { data: ConditionsData | null }) {
                 <p
                   className={
                     inc.severe
-                      ? "mt-0.5 text-rose-800/80 dark:text-rose-200/70"
-                      : "mt-0.5 text-amber-800/80 dark:text-amber-200/70"
+                      ? "mt-0.5 text-rose-800 dark:text-rose-200/70"
+                      : "mt-0.5 text-amber-800 dark:text-amber-200/70"
                   }
                 >
                   {inc.description}
@@ -173,7 +173,7 @@ export function Conditions({ data }: { data: ConditionsData | null }) {
             href="https://drivenc.gov/"
             target="_blank"
             rel="noreferrer"
-            className="block text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
+            className="block text-xs text-slate-500 dark:text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
           >
             +{data.omitted} more nearby on DriveNC ↗
           </a>

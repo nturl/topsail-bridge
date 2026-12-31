@@ -1,21 +1,18 @@
-import type { Metadata } from "next";
 import Link from "next/link";
-import { heatColor, heatScale, hourLabel } from "@/lib/heat";
+import { heatColor, heatScale, heatText, hourLabel } from "@/lib/heat";
 import { PageHeader } from "@/components/PageHeader";
 import { TipJar } from "@/components/TipJar";
+import { pageMetadata } from "@/lib/seo";
 import { HOURS, baseline, fmtDate, loadMeasured, median, type Grid } from "@/lib/measured";
 
-export const metadata: Metadata = {
-  title: "Best Time to Leave (and Get to) Topsail Island: Measured, Not Guessed",
+export const metadata = pageMetadata({
+  path: "/best-time-to-leave",
+  title: "Best Time to Leave Topsail Island: Surf City Bridge Traffic",
   description:
-    "When to cross the Surf City bridge, from live drive times measured through the day since June: the quiet windows, the Saturday changeover crunch, and the hours to avoid.",
-  alternates: { canonical: "/best-time-to-leave" },
-  openGraph: {
-    title: "The best time to leave (and get to) Topsail Island",
-    description: "Measured drive times across the Surf City bridge, by day and hour.",
-    url: "/best-time-to-leave",
-  },
-};
+    "The best and worst hours to cross the Surf City bridge on and off Topsail Island, from drive times measured through the day since June.",
+  shareTitle: "The best time to leave (and get to) Topsail Island",
+  shareDescription: "Measured drive times across the Surf City bridge, by day and hour.",
+});
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -82,13 +79,15 @@ function HeatTable({ grid, title, subtitle }: { grid: Grid; title: string; subti
         <h3 className="text-[11px] font-medium uppercase tracking-[0.08em] text-slate-500 dark:text-slate-400">{title}</h3>
         <span className="text-xs text-slate-500 dark:text-slate-400">{subtitle}</span>
       </div>
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={`${title}: minutes by day and hour`}>
         <table className="w-full min-w-[560px] border-separate border-spacing-0.5 text-center text-[10px] leading-none">
           <thead>
             <tr>
-              <th aria-label="Day" />
+              <th scope="col">
+                <span className="sr-only">Day</span>
+              </th>
               {HOURS.map((h) => (
-                <th key={h} className="pb-1 font-normal text-slate-400">
+                <th key={h} scope="col" className="pb-1 font-normal text-slate-500 dark:text-slate-400">
                   {hourLabel(h)}
                 </th>
               ))}
@@ -97,14 +96,14 @@ function HeatTable({ grid, title, subtitle }: { grid: Grid; title: string; subti
           <tbody>
             {DAYS.map((day, d) => (
               <tr key={day}>
-                <th className="pr-1.5 text-right font-normal text-slate-400">{day}</th>
+                <th scope="row" className="pr-1.5 text-right font-normal text-slate-500 dark:text-slate-400">{day}</th>
                 {HOURS.map((h) => {
                   const c = grid[String(d)]?.[String(h)];
                   return c ? (
                     <td
                       key={h}
-                      className="rounded px-0.5 py-1.5 font-medium text-white"
-                      style={{ background: heatColor(norm(c.min)) }}
+                      className="rounded px-0.5 py-1.5 font-medium"
+                      style={{ background: heatColor(norm(c.min)), color: heatText(norm(c.min)) }}
                       title={`${day} ${hourLabel(h)}: ${c.min} min (${c.n} readings)`}
                     >
                       {c.min}
@@ -194,7 +193,7 @@ export default async function BestTimePage() {
 
       <section className="animate-fade-up pt-8" style={{ animationDelay: "60ms" }}>
         <h2 className={H2}>When to cross, day by day</h2>
-        <div className="mt-4 overflow-x-auto">
+        <div className="mt-4 overflow-x-auto" tabIndex={0} role="region" aria-label="When to cross, by day">
           <table className="w-full min-w-[520px] text-left text-sm">
             <thead>
               <tr className="text-[11px] uppercase tracking-[0.08em] text-slate-500 dark:text-slate-400">
@@ -206,7 +205,7 @@ export default async function BestTimePage() {
             <tbody className="align-top text-slate-600 dark:text-slate-300">
               {CROSS_BY_ROWS.map((r) => (
                 <tr key={r.label} className="border-t border-slate-200/70 dark:border-white/10">
-                  <th className="py-2.5 pr-3 font-medium text-slate-800 dark:text-slate-100">{r.label}</th>
+                  <th scope="row" className="py-2.5 pr-3 font-medium text-slate-800 dark:text-slate-100">{r.label}</th>
                   <td className="py-2.5 pr-3">{crossBy(out, r.days, base)}</td>
                   <td className="py-2.5">{crossBy(back, r.days, base)}</td>
                 </tr>
@@ -229,7 +228,7 @@ export default async function BestTimePage() {
           <HeatTable grid={out} title="Leaving the island" subtitle="Surf City → Hampstead" />
           <HeatTable grid={back} title="Getting to the island" subtitle="Hampstead → Surf City" />
         </div>
-        <p className="mt-3 text-xs text-slate-400">
+        <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
           Medians of {measured.samples.toLocaleString()} live readings, {fmtDate(measured.firstAt)} to{" "}
           {fmtDate(measured.lastAt)}. Hover a cell for its reading count. Blank cells: no reading logged yet for that hour.
         </p>
@@ -274,13 +273,13 @@ export default async function BestTimePage() {
         <div className="mt-4 flex flex-wrap gap-3">
           <Link
             href="/"
-            className="pressable inline-flex items-center rounded-full bg-sky-600 px-4 py-2 text-[13px] font-semibold text-white shadow-sm hover:bg-sky-700"
+            className="pressable inline-flex min-h-11 items-center rounded-full bg-sky-700 px-4 py-2 text-[13px] font-semibold text-white shadow-sm hover:bg-sky-800"
           >
             See live drive times
           </Link>
           <Link
             href="/cams"
-            className="pressable inline-flex items-center rounded-full border border-sky-200 bg-white px-4 py-2 text-[13px] font-semibold text-sky-700 shadow-sm hover:border-sky-300 dark:border-sky-500/30 dark:bg-slate-900 dark:text-sky-400"
+            className="pressable inline-flex min-h-11 items-center rounded-full border border-sky-200 bg-white px-4 py-2 text-[13px] font-semibold text-sky-700 shadow-sm hover:border-sky-300 dark:border-sky-500/30 dark:bg-slate-900 dark:text-sky-400"
           >
             Watch the cams →
           </Link>

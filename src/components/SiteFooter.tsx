@@ -26,7 +26,7 @@ export function SiteFooter() {
             )}
             <Link
               href={l.href}
-              className="rounded px-1 py-2 font-medium text-slate-600 hover:text-sky-700 dark:text-slate-300 dark:hover:text-sky-400"
+              className="inline-flex min-h-11 items-center rounded px-1 font-medium text-slate-600 hover:text-sky-700 dark:text-slate-300 dark:hover:text-sky-400"
             >
               {l.label}
             </Link>

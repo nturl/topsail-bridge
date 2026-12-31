@@ -58,14 +58,14 @@ export function RouteMap({ origin, dest }: { origin: LngLat; dest: LngLat }) {
           className="aspect-[2/1] w-full rounded-2xl bg-slate-100 object-cover dark:bg-slate-800"
         />
       </picture>
-      <div className="mt-2 flex items-center justify-between gap-3 text-xs">
-        <span className="text-slate-400">Slow traffic shows amber and red on the route.</span>
+      <div className="mt-1 flex flex-wrap items-center justify-between gap-x-3 text-xs">
+        <span className="text-slate-500 dark:text-slate-400">Slow traffic shows amber and red on the route.</span>
         {mapsHref && (
           <a
             href={mapsHref}
             target="_blank"
             rel="noreferrer"
-            className="shrink-0 text-sky-700 hover:underline dark:text-sky-400"
+            className="inline-flex min-h-11 shrink-0 items-center text-sky-700 hover:underline dark:text-sky-400"
           >
             Open in Maps ↗
           </a>
