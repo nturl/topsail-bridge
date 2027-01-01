@@ -25,11 +25,11 @@ Live and predicted drive times across the Surf City bridge onto and off Topsail 
 
 ## How it works
 
-A GitHub Actions cron (`.github/workflows/poll.yml`) calls the Mapbox Directions API for the canonical route (Surf City to the Harris Teeter in Hampstead) in both directions, appends each reading to `data/log.ndjson`, runs `scripts/summarize-log.mjs` to fold the log into per-day/per-hour medians in `src/data/measured.json`, and commits and pushes both files straight to `main`. GitHub delays and drops scheduled runs: asking every 30 minutes delivered only about 4 runs a day by October 2026, so a Vercel cron (`/api/cron/poll`) dispatches the workflow and its own schedule is a backup. Off-season (since Dec 2026) it logs about every 2 hours: Vercel dispatches every 2 hours, the backup schedule runs every 6 hours, and `poll.mjs` skips a run when the last reading is under 110 minutes old. In peak season (March on) it logs every 30 minutes: Vercel `*/30 * * * *`, backup `4,19,34,49 * * * *`, 25-minute gap. A daily `data-freshness` workflow fails (and GitHub emails the owner) when the newest reading is over 8 hours old or fewer than 6 polls landed in a day (6 hours and 20 polls in peak season). There is no database — the git history is the log; as of 2026-10-09 it holds 4,284 readings back to 2026-06-07. This is also why most of the repository's commits are timestamped `log: <ISO time>`.
+A GitHub Actions cron (`.github/workflows/poll.yml`) calls the Mapbox Directions API for the canonical route (Surf City to the Harris Teeter in Hampstead) in both directions, appends each reading to `data/log.ndjson`, runs `scripts/summarize-log.mjs` to fold the log into per-day/per-hour medians in `src/data/measured.json` (pooled, plus separate `summer` and `off` grids; summer is the Friday before Memorial Day through Labor Day), and commits and pushes both files straight to `main`. GitHub delays and drops scheduled runs: asking every 30 minutes delivered only about 4 runs a day by October 2026, so a Vercel cron (`/api/cron/poll`) dispatches the workflow and its own schedule is a backup. How often to log is set in one place, `src/lib/season.mjs`, and switches by date: every 30 minutes March through November, about every 2.5 hours December through February (a 2-hour interval would only ever sample half the hours of the day). The Vercel cron asks every 30 minutes and is turned away until the gap has passed; a GitHub schedule every 6 hours is the backup. A twice-daily `data-freshness` workflow (`scripts/check-freshness.mjs`) fails, and GitHub emails the owner, when either direction's newest reading is too old or too few landed in a day. There is no database — the git history is the log; as of 2026-10-09 it holds 4,284 readings back to 2026-06-07. This is also why most of the repository's commits are timestamped `log: <ISO time>`.
 
-At request time, `/api/history` (`src/app/api/history/route.ts`) reads the ~20 KB `src/data/measured.json` live from GitHub's raw content URL for the canonical route, so the trip planner and heatmap reflect the latest cron reading without a redeploy. `/best-time-to-leave` reads the same file with hourly ISR, falling back to the bundled copy. Any other user-picked route has no cron data at all; `/api/history` falls back to a Mapbox-predicted "typical week" for it, generated on demand and cached for 7 days (`unstable_cache`, `src/lib/mapbox.ts`).
+At request time, `/api/history` (`src/app/api/history/route.ts`) and `/best-time-to-leave` read `src/data/measured.json` live from GitHub's raw content URL (`src/lib/measured.ts`), falling back to the bundled copy, so they follow the cron without a redeploy. This needs the repository to be public. The planner and heatmap show the current season's medians; `/best-time-to-leave` leads with summer. Any other user-picked route has no cron data at all; `/api/history` falls back to a Mapbox-predicted "typical week" for it, generated on demand and cached for 7 days (`unstable_cache`, `src/lib/mapbox.ts`).
 
-The main page's forecast is always live: each load fans out to Mapbox for the current reading, a free-flow baseline, and predictions at 15-minute steps across the next 3 hours (`src/lib/forecast.ts`; the route handler's own comment puts this at 13 paid Mapbox calls per load, which is why `/api/forecast` and `/api/history` both reject coordinates outside a fixed North Carolina service box — `src/lib/geo.ts` — and `src/middleware.ts` blocks cross-site requests to `/api/*`).
+The main page's forecast is always live: each load fans out to Mapbox for the current reading, a free-flow baseline, and predictions at 15-minute steps across the next 3 hours (`src/lib/forecast.ts`). When the live reading differs from Mapbox's prediction by 3 minutes or more, the gap is carried forward and halved each hour (`src/lib/anchor.ts`), because those predictions fall back to typical traffic too fast. (The route handler's own comment puts this at 13 paid Mapbox calls per load, which is why `/api/forecast` and `/api/history` both reject coordinates outside a fixed North Carolina service box — `src/lib/geo.ts` — and `src/proxy.ts` blocks cross-site requests to `/api/*`.)
 
 A second, independent scheduled workflow (`.github/workflows/fb-post.yml`) posts to a Facebook Page three times a week (Fri 3:30pm, Sat 8:30am, Sun 10:30am ET). It no-ops silently until `FB_PAGE_ID` and `FB_PAGE_TOKEN` exist (see `docs/facebook-setup.md`).
 
@@ -88,7 +88,10 @@ The GitHub Actions workflows deploy nothing themselves; they only commit data. `
 | `src/components/InstallSheet.tsx` | Add-to-home-screen flow |
 | `src/components/RouteEditor.tsx`, `RouteMap.tsx`, `TripPlanner.tsx`, `Heatmap.tsx`, `ForecastChart.tsx` | Route entry, map, and history views |
 | `src/lib/forecast.ts`, `mapbox.ts`, `geo.ts`, `places.ts`, `heat.ts` | Forecast building, Mapbox calls, service-area/quantization, canonical route, heat-scale math |
-| `scripts/poll.mjs` | 30-minute cron logger (run by `poll.yml`) |
+| `src/lib/season.mjs` | Summer dates and polling cadence, shared by app and scripts |
+| `src/lib/incidents.ts` | DriveNC and WZDx parsing |
+| `scripts/check-freshness.mjs` | Dead-man check for the poller (run by `data-freshness.yml`) |
+| `scripts/poll.mjs` | Cron logger (run by `poll.yml`) |
 | `scripts/summarize-log.mjs` | Folds `data/log.ndjson` into `src/data/measured.json` |
 | `scripts/seed-typical.mjs` | One-time typical-week seed via Mapbox `depart_at` predictions |
 | `scripts/fb-post.mjs` | Facebook Page poster (run by `fb-post.yml`) |
@@ -99,14 +102,13 @@ The GitHub Actions workflows deploy nothing themselves; they only commit data. `
 
 ## Tests
 
-No unit test runner. `npm run smoke` is the post-deploy check; `npx tsc --noEmit` and `next build` are the pre-deploy checks.
+`npm test` covers the season, forecast, verdict, incident and median rules. `npm run smoke` is the post-deploy check; `npx tsc --noEmit` and `next build` are the pre-deploy checks.
 
 ## Limits and non-goals
 
 - Not a general-purpose traffic app: `/api/forecast` and `/api/history` reject any origin/destination outside a fixed North Carolina service box (`src/lib/geo.ts`) to bound spend on paid Mapbox calls, not as a permissions feature.
 - Only the canonical route has real measured history. Every other user-picked route runs on a Mapbox-predicted typical week, not actual readings.
 - No push notifications; installation is add-to-home-screen only. `IOS.md` documents a considered (not started) native-wrap path, held pending a push feature that doesn't exist yet.
-- No unit tests; changes are verified with the smoke script and live checks.
 
 ## Status
 

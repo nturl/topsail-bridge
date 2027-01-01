@@ -1,4 +1,6 @@
 import type { Forecast, ForecastPoint, LngLat } from "./types";
+import { anchorToLive } from "./anchor";
+import { quantizePoint } from "./geo";
 
 const TZ = "America/New_York";
 const TOKEN = process.env.MAPBOX_TOKEN ?? "";
@@ -43,9 +45,10 @@ function freeFlowDepartAt(): string {
   return `${t.toISOString().slice(0, 10)}T05:00`;
 }
 
-// One traffic-aware route lookup. departAt omitted => live conditions, shared
-// for a minute (matching the CDN window) so concurrent builds in different
-// regions don't each pay for it. Predicted (depart_at) lookups pass a longer
+// One traffic-aware route lookup. departAt omitted => live conditions, uncached
+// by default: Next's data cache hands out an expired entry once more before
+// refreshing it, and keeps it when the refresh fails, so a reading from last
+// night would go out stamped as live. The CDN absorbs repeat visits. Predicted (depart_at) lookups pass a longer
 // revalidate so the Next data cache dedupes them: the same (route, depart_at)
 // pair is fetched from Mapbox once and shared by every poll and every user.
 // Never throws: a failed point is null, and buildForecast copes with gaps.
@@ -54,7 +57,7 @@ export async function routeDuration(
   d: LngLat,
   departAt?: string,
   revalidate?: number,
-  liveRevalidate = 60,
+  liveRevalidate = 0,
 ): Promise<{ minutes: number; distanceMi: number } | null> {
   if (!TOKEN) return null;
   const coords = `${o.lng},${o.lat};${d.lng},${d.lat}`;
@@ -85,12 +88,15 @@ const FREE_FLOW_TTL = 86_400;
 // their depart_at strings — and therefore their cache keys — are stable
 // across the client's 2-minute polls.
 export async function buildForecast(
-  o: LngLat,
-  d: LngLat,
+  from: LngLat,
+  to: LngLat,
   horizonMin = 180,
   stepMin = 15,
-  liveRevalidate = 60,
+  liveRevalidate = 0,
 ): Promise<Forecast> {
+  // Same rounding for every caller, so they all share the cached predictions.
+  const o = quantizePoint(from);
+  const d = quantizePoint(to);
   const start = new Date();
   const stepMs = stepMin * 60_000;
   const firstMark = Math.ceil(start.getTime() / stepMs) * stepMs;
@@ -109,13 +115,14 @@ export async function buildForecast(
         offsetMin: Math.round((when.getTime() - start.getTime()) / 60_000),
         at: when.toISOString(),
         clock: nyClock(when),
-        minutes: res ? Math.round(res.minutes) : null,
+        minutes: res?.minutes ?? null,
         distanceMi: res?.distanceMi ?? null,
       };
     }),
   );
 
-  const live = await livePromise;
+  const [live, freeFlowRes] = await Promise.all([livePromise, freeFlowPromise]);
+  const anchored = anchorToLive(live?.minutes ?? null, predicted, freeFlowRes?.minutes ?? null);
   const raw = [
     {
       offsetMin: 0,
@@ -124,7 +131,7 @@ export async function buildForecast(
       minutes: live ? Math.round(live.minutes) : null,
       distanceMi: live?.distanceMi ?? null,
     },
-    ...predicted,
+    ...predicted.map((p, i) => ({ ...p, minutes: anchored[i] == null ? null : Math.round(anchored[i]) })),
   ];
 
   const points: ForecastPoint[] = raw.map((p) => ({
@@ -144,7 +151,6 @@ export async function buildForecast(
     ? valid.reduce((a, b) => (b.minutes > a.minutes ? b : a))
     : null;
 
-  const freeFlowRes = await freeFlowPromise;
   const freeFlow = freeFlowRes ? Math.round(freeFlowRes.minutes) : null;
 
   return {

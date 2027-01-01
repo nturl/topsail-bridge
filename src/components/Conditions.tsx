@@ -40,7 +40,7 @@ const RIP_TONE = {
   High: "bg-rose-100 text-rose-800 dark:bg-rose-500/15 dark:text-rose-300",
 } as const;
 
-export function Conditions({ data }: { data: ConditionsData | null }) {
+export function Conditions({ data, cachedAt }: { data: ConditionsData | null; cachedAt?: Date | null }) {
   const w = data?.weather;
   const beach = data?.beach ?? null;
   const incidents = data?.incidents ?? [];
@@ -115,6 +115,13 @@ export function Conditions({ data }: { data: ConditionsData | null }) {
         )}
       </div>
 
+      {cachedAt && (
+        <p className="text-xs font-medium text-amber-700 dark:text-amber-400">
+          Can&apos;t reach live conditions. Weather and alerts below are from{" "}
+          {cachedAt.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/New_York" })}.
+        </p>
+      )}
+
       <div className="space-y-2">
         {!data ? (
           <p className="text-xs text-slate-500 dark:text-slate-400">Checking NCDOT alerts…</p>
@@ -128,8 +135,17 @@ export function Conditions({ data }: { data: ConditionsData | null }) {
           </p>
         ) : incidents.length === 0 ? (
           <p className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-            No NCDOT alerts on the route.
+            <span className={`h-1.5 w-1.5 rounded-full ${data.workZonesOnly || cachedAt ? "bg-slate-400" : "bg-emerald-500"}`} />
+            {data.workZonesOnly ? (
+              <span>
+                No road work listed near Topsail. Crash reports are on{" "}
+                <a href="https://drivenc.gov/" target="_blank" rel="noreferrer" className="text-sky-700 hover:underline dark:text-sky-400">
+                  DriveNC ↗
+                </a>
+              </span>
+            ) : (
+              "No NCDOT alerts near Topsail."
+            )}
           </p>
         ) : (
           incidents.map((inc) => (

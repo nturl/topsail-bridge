@@ -54,12 +54,18 @@ export function Hero({
   forecast,
   conditions,
   loading,
+  stale,
 }: {
   forecast: Forecast | null;
   conditions: ConditionsData | null;
   loading: boolean;
+  // Set when the reading is too old to act on: its age is the message then.
+  stale?: string | null;
 }) {
-  const call = buildCall(forecast, conditions);
+  const live = buildCall(forecast, conditions);
+  const call = stale
+    ? { ...live, verdict: "Not live", tone: "slate" as Tone, headline: `This reading is from ${stale}, so it may have changed. Refresh for the drive time now.`, notes: [] }
+    : live;
   const now = forecast?.now ?? null;
   const shownNow = useCountUp(now);
   const worst = forecast?.worst?.minutes ?? null;
@@ -67,7 +73,7 @@ export function Hero({
   // the verdict uses, so a green "Clear" can never sit at the red end.
   const lo = call.base;
   const hi = lo != null && call.heavyAt != null ? Math.max(lo + Math.round(call.heavyAt * 1.35), worst ?? 0) : null;
-  const hasGauge = now != null && lo != null && hi != null;
+  const hasGauge = !stale && now != null && lo != null && hi != null;
   const pct = hasGauge ? Math.max(0, Math.min(1, (now - lo) / (hi - lo))) * 100 : 50;
   const asOf = forecast ? new Date(forecast.generatedAt) : null;
 
@@ -80,7 +86,7 @@ export function Hero({
       />
       <div className="relative flex items-start justify-between">
         <div>
-          <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-slate-400">Leave now</p>
+          <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-slate-400">{stale ? "Last reading" : "Leave now"}</p>
           <div className="mt-1 flex items-end gap-2">
             <span className="font-serif text-6xl leading-none tabular-nums">
               {shownNow ?? (loading ? "··" : "—")}
@@ -89,8 +95,8 @@ export function Hero({
           </div>
           {forecast?.distanceMi != null && asOf && (
             <p className="mt-1 text-xs text-slate-400">
-              {forecast.distanceMi.toFixed(1)} mi door to door · live as of{" "}
-              {asOf.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/New_York" })}
+              {forecast.distanceMi.toFixed(1)} mi door to door · {stale ? "as of" : "live as of"}{" "}
+              {stale ?? asOf.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/New_York" })}
             </p>
           )}
         </div>
@@ -116,12 +122,12 @@ export function Hero({
           </div>
           <div className="mt-1.5 flex justify-between text-[11px] text-slate-400">
             <span>{lo} min · clear run</span>
-            <span>{hi}+ min · heavy</span>
+            <span>{lo + call.heavyAt!}+ min is heavy</span>
           </div>
         </div>
       )}
 
-      {forecast?.freeFlow != null && call.delay != null && (
+      {!stale && forecast?.freeFlow != null && call.delay != null && (
         <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
           A clear run is{" "}
           <span className="font-medium text-slate-700 dark:text-slate-200">{forecast.freeFlow} min</span>.{" "}

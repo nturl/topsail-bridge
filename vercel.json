@@ -8,7 +8,7 @@
   "crons": [
     {
       "path": "/api/cron/poll",
-      "schedule": "0 */2 * * *"
+      "schedule": "*/30 * * * *"
     }
   ]
 }

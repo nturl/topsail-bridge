@@ -1,30 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
 import { unstable_cache } from "next/cache";
 import bundled from "@/data/typical.json";
-import bundledMeasured from "@/data/measured.json";
 import { DEFAULT_ORIGIN, DEFAULT_DEST, canonicalDir } from "@/lib/places";
 import { generateTypical } from "@/lib/mapbox";
 import { inServiceArea, quantizePoint } from "@/lib/geo";
-import type { LngLat } from "@/lib/types";
-
-const MEASURED_RAW = "https://raw.githubusercontent.com/nturl/topsail-bridge/main/src/data/measured.json";
-
-type Measured = Record<"out" | "back", Record<string, Record<string, { min: number; n: number }>>>;
-
-type Cell = {
-  dow: number;
-  hod: number;
-  minutes: number;
-  source: "actual" | "typical";
-  samples: number;
-};
+import { MIN_READINGS, loadMeasured, readingsFor } from "@/lib/measured";
+import { seasonOf } from "@/lib/season.mjs";
+import type { HistoryCell, HistoryData, LngLat } from "@/lib/types";
 
 // Predicted typical week for an arbitrary route, cached a week in Vercel's
 // Data Cache so each unique route is only generated once.
 const cachedTypical = unstable_cache(
   async (oLng: number, oLat: number, dLng: number, dLat: number) =>
     generateTypical({ lng: oLng, lat: oLat }, { lng: dLng, lat: dLat }),
-  ["typical-route-v1"],
+  ["typical-route-v2"],
   { revalidate: 604_800 },
 );
 
@@ -49,21 +38,24 @@ export async function GET(req: NextRequest) {
   let grid: Record<string, Record<string, number>>;
   const actuals = new Map<string, { min: number; n: number }>();
   let totalActual = 0;
+  let season: HistoryData["season"];
 
   if (canon) {
     grid = (bundled as Record<string, unknown>)[canon] as Record<string, Record<string, number>>;
-    // The cron folds every reading into measured.json (per-hour medians and
-    // counts, ~20 KB); read that live from GitHub so new readings show up
-    // without a redeploy, falling back to the copy bundled at build time.
-    let measured: Measured = bundledMeasured as Measured;
-    try {
-      const r = await fetch(MEASURED_RAW, { next: { revalidate: 600 }, signal: AbortSignal.timeout(8000) });
-      if (r.ok) measured = (await r.json()) as Measured;
-    } catch {
-      /* raw unavailable: bundled copy */
-    }
-    for (const [dow, hours] of Object.entries(measured[canon] ?? {})) {
-      for (const [hod, cell] of Object.entries(hours)) {
+    // The cron folds every reading into measured.json; read it live from GitHub
+    // so new readings show up without a redeploy. Use this season's medians: a
+    // July Saturday and a December one have nothing in common, and pooled they
+    // hide the summer peaks. An hour too thin this season borrows the pooled one.
+    const measured = await loadMeasured(600);
+    const now = seasonOf();
+    if (measured.seasons?.[now]) season = now;
+    const seasonal = readingsFor(measured, now)[canon];
+    for (let dow = 0; dow < 7; dow++) {
+      for (const hod of hours) {
+        const cell = [seasonal, measured[canon]]
+          .map((g) => g[String(dow)]?.[String(hod)])
+          .find((c) => c && c.n >= MIN_READINGS);
+        if (!cell) continue;
         actuals.set(`${dow}:${hod}`, cell);
         totalActual += cell.n;
       }
@@ -83,7 +75,7 @@ export async function GET(req: NextRequest) {
     }
   }
 
-  const cells: Cell[] = [];
+  const cells: HistoryCell[] = [];
   for (let dow = 0; dow < 7; dow++) {
     for (const hod of hours) {
       const act = actuals.get(`${dow}:${hod}`);
@@ -97,7 +89,7 @@ export async function GET(req: NextRequest) {
   }
 
   return NextResponse.json(
-    { canonical: !!canon, hours, cells, totalActual },
+    { canonical: !!canon, season, hours, cells, totalActual } satisfies HistoryData,
     { headers: { "Cache-Control": "public, s-maxage=600, stale-while-revalidate=1800" } },
   );
 }

@@ -66,6 +66,19 @@ const PILL_BTN =
 // Unified small-caps card label, matching the hero's "Leave now".
 const LABEL = "text-[11px] font-medium uppercase tracking-[0.08em] text-slate-500 dark:text-slate-400";
 
+// Past this a reading isn't "now" anymore: show its age instead of a verdict.
+const STALE_MS = 15 * 60_000;
+
+function etTime(d: Date): string {
+  return d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/New_York" });
+}
+
+// "6:09 PM", with the date when it wasn't today.
+function etStamp(d: Date, now: number): string {
+  const day = (x: Date) => x.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/New_York" });
+  return day(d) === day(new Date(now)) ? etTime(d) : `${day(d)}, ${etTime(d)}`;
+}
+
 // `typical` is computed on the server from the measured log, so the HTML
 // carries real numbers before any client fetch lands.
 export function HomePage({ typical }: { typical: string }) {
@@ -83,6 +96,10 @@ export function HomePage({ typical }: { typical: string }) {
   const [error, setError] = useState<string | null>(null);
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
   const [offline, setOffline] = useState(false);
+  const [conditionsCachedAt, setConditionsCachedAt] = useState<Date | null>(null);
+  // By this device's clock, so a phone set wrong doesn't call live data stale.
+  const [receivedAt, setReceivedAt] = useState(0);
+  const [clock, setClock] = useState(() => Date.now());
   const lastFetchRef = useRef(0);
   const forecastReqRef = useRef(0);
   const historyReqRef = useRef(0);
@@ -112,8 +129,19 @@ export function HomePage({ typical }: { typical: string }) {
     try {
       const r = await fetch("/api/conditions", { cache: "no-store" });
       if (r.ok) {
-        if (r.headers.get("x-sw-cached-at")) setOffline(true);
-        setConditions((await r.json()) as ConditionsData);
+        const cachedAt = Number(r.headers.get("x-sw-cached-at")) || 0;
+        const next = (await r.json()) as ConditionsData;
+        setConditionsCachedAt(cachedAt ? new Date(cachedAt) : null);
+        // A failed NWS call comes back empty; don't take down a warning over it.
+        setConditions((prev) =>
+          next.hazardsDown && prev
+            ? {
+                ...next,
+                alerts: next.alerts?.length ? next.alerts : prev.alerts,
+                storms: next.storms?.length ? next.storms : prev.storms,
+              }
+            : next,
+        );
       }
     } catch {
       /* ignore */
@@ -145,14 +173,17 @@ export function HomePage({ typical }: { typical: string }) {
         cache: "no-store",
       });
       if (!res.ok) throw new Error("forecast");
-      // The service worker answers from cache when the network fails and stamps
-      // the copy; show its real age and the offline pill, never "updated now".
+      // The service worker answers from cache when the network or the server
+      // fails, and stamps the copy. The reading's own time is what we show.
       const cachedAt = Number(res.headers.get("x-sw-cached-at")) || 0;
       const data = (await res.json()) as Forecast;
       if (id !== forecastReqRef.current) return;
       setForecast(data);
-      setUpdatedAt(cachedAt ? new Date(cachedAt) : new Date());
-      setOffline(cachedAt > 0);
+      setUpdatedAt(new Date(data.generatedAt));
+      setReceivedAt(cachedAt || Date.now());
+      setClock(Date.now());
+      setOffline(!navigator.onLine);
+      if (cachedAt && navigator.onLine) setError("Couldn't reach live traffic, so this is the last reading we have.");
     } catch {
       if (id !== forecastReqRef.current) return;
       setError("Couldn't load traffic right now. Try refresh.");
@@ -216,6 +247,17 @@ export function HomePage({ typical }: { typical: string }) {
     };
   }, [hydrated, active, direction, fetchHistory]);
 
+  // Age the reading on screen: a failed refresh leaves the old one in place.
+  useEffect(() => {
+    const tick = () => setClock(Date.now());
+    const id = setInterval(tick, 30_000);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, []);
+
   // PWAs reopen from the background a lot; refetch when the app comes back
   // (stale after 2 min) or when the connection returns.
   useEffect(() => {
@@ -244,14 +286,17 @@ export function HomePage({ typical }: { typical: string }) {
     };
   }, [active, direction, fetchForecast, fetchConditions, fetchHistory]);
 
+  const stale = updatedAt && clock - receivedAt > STALE_MS ? etStamp(updatedAt, clock) : null;
+
   // "Surf City bridge right now: 12 min, clear. Good time to go." for the share sheet.
   function liveShare(): { text: string; url: string } | undefined {
-    if (!forecast || forecast.now == null) return undefined;
+    if (!forecast || forecast.now == null || stale) return undefined;
     const call = buildCall(forecast, conditions);
-    const state = call.tone === "emerald" ? "clear" : call.tone === "amber" ? "slow" : "heavy";
+    // From the delay, not the tone: a storm alert turns the tone red on a clear road.
+    const state = call.verdict.startsWith("Heavy") ? ", heavy" : call.verdict.startsWith("Slow") ? ", slow" : call.verdict === "Clear" ? ", clear" : "";
     const where = isDefault ? (direction === "out" ? "Leaving Topsail" : "Heading to Topsail") : `${from.label} to ${to.label}`;
     return {
-      text: `${where} right now: ${forecast.now} min across the Surf City bridge, ${state}. ${call.headline}`,
+      text: `${where} right now: ${forecast.now} min across the Surf City bridge${state}. ${call.headline}`,
       url: `https://topsailtraffic.com/${direction === "back" ? "?dir=back" : ""}`,
     };
   }
@@ -423,8 +468,8 @@ export function HomePage({ typical }: { typical: string }) {
           {/* The decision (verdict + next 3 hours) stays in view on desktop while
               the cams and planning tools scroll beside it. */}
           <div className="space-y-5 lg:sticky lg:top-6">
-            <Hero forecast={forecast} conditions={conditions} loading={loading} />
-            {hasCurve && forecast && (
+            <Hero forecast={forecast} conditions={conditions} loading={loading} stale={stale} />
+            {hasCurve && forecast && !stale && (
               <section className={CARD} style={{ animationDelay: "120ms" }}>
                 <div className="mb-1 flex items-center justify-between">
                   <h2 className={LABEL}>Next 3 hours</h2>
@@ -441,7 +486,7 @@ export function HomePage({ typical }: { typical: string }) {
 
           <div className="space-y-5">
             <section className={CARD} style={{ animationDelay: "100ms" }}>
-              <Conditions data={conditions} />
+              <Conditions data={conditions} cachedAt={conditionsCachedAt} />
             </section>
             <section className={CARD} style={{ animationDelay: "140ms" }}>
               <TripPlanner data={history} dir={direction} onDirChange={chooseDirection} />
@@ -480,7 +525,7 @@ export function HomePage({ typical }: { typical: string }) {
         </button>
         <span>
           {updatedAt
-            ? `Updated ${updatedAt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`
+            ? `Updated ${etStamp(updatedAt, clock)}`
             : ""}
         </span>
       </section>
@@ -492,7 +537,7 @@ export function HomePage({ typical }: { typical: string }) {
         <div className="pointer-events-none fixed inset-x-0 bottom-[calc(68px+env(safe-area-inset-bottom,0px))] z-40 flex justify-center md:bottom-5">
           <span className="rounded-full bg-slate-900/90 px-3.5 py-1.5 text-xs font-medium text-white shadow-lg backdrop-blur dark:bg-white/90 dark:text-slate-900">
             Offline · data from{" "}
-            {updatedAt ? updatedAt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "earlier"}
+            {updatedAt ? etStamp(updatedAt, clock) : "earlier"}
           </span>
         </div>
       )}

@@ -19,12 +19,26 @@ const LINK = "font-medium underline underline-offset-2 hover:opacity-80";
 export function AlertBanner({ data }: { data: ConditionsData | null }) {
   const alerts = data?.alerts ?? [];
   const storms = data?.storms ?? [];
-  if (alerts.length === 0 && storms.length === 0) return null;
+  const down = data?.hazardsDown === true;
+  if (alerts.length === 0 && storms.length === 0 && !down) return null;
   const stormMode = alerts.some((a) => a.storm);
 
   return (
     <div role="region" aria-label="Weather alerts" className="mb-5 animate-fade-up space-y-2">
-      {alerts.slice(0, 3).map((a) => (
+      {down && (
+        <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 dark:border-white/10 dark:bg-slate-900 dark:text-slate-300">
+          <p>
+            {alerts.length > 0 || storms.length > 0
+              ? "Weather alerts couldn't be refreshed; these may be out of date."
+              : "Weather alerts are unavailable right now, so we can't say whether any are active."}{" "}
+            <a href={NWS_POINT} target="_blank" rel="noreferrer" className={LINK}>
+              Check NWS ↗
+            </a>
+          </p>
+        </div>
+      )}
+
+      {alerts.slice(0, 5).map((a) => (
         <div
           key={a.id}
           className={

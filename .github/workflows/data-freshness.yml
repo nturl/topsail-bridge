@@ -1,39 +1,21 @@
 name: data-freshness
 
-# Dead-man check for the poller: fails (and GitHub emails the repo owner) when
-# the newest reading in data/log.ndjson is more than 8 hours old, or when fewer
-# than 6 polls landed in the last 24 hours. The second check catches the
-# Vercel-cron dispatch dying (a revoked token): GitHub's own throttled schedule
-# still lands a few runs a day, which keeps the newest reading under 8 hours.
-# Off-season (Dec 2026) thresholds: polls every ~2 hours, so about 12 a day.
-# Peak season (from March): 6 hours (21600) and 20 polls, expecting about 48.
+# Dead-man check for the poller; see scripts/check-freshness.mjs. GitHub runs
+# scheduled jobs hours late, so ask twice a day.
 on:
   schedule:
-    - cron: "23 13 * * *"
+    - cron: "23 1,13 * * *"
   workflow_dispatch: {}
 
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      - name: Newest reading is recent
-        run: |
-          last=$(tail -n 1 data/log.ndjson | sed -E 's/.*"at":"([^"]+)".*/\1/')
-          age=$(( $(date -u +%s) - $(date -u -d "$last" +%s) ))
-          echo "newest reading: $last ($((age / 60)) min ago)"
-          if [ "$age" -gt 28800 ]; then
-            echo "::error::No traffic reading for $((age / 3600)) hours. The poll-traffic schedule has stalled."
-            exit 1
-          fi
-      - name: Enough polls in the last 24 hours
-        run: |
-          # Each poll writes two lines (out and back) with the same "at";
-          # ISO timestamps compare correctly as strings.
-          since=$(date -u -d '24 hours ago' +%FT%T)
-          polls=$(tail -n 400 data/log.ndjson | sed -E 's/.*"at":"([^"]+)".*/\1/' | sort -u | awk -v s="$since" '$0 >= s' | wc -l)
-          echo "polls in the last 24 hours: $polls (expected about 12)"
-          if [ "$polls" -lt 6 ]; then
-            echo "::error::Only $polls polls in the last 24 hours. The Vercel cron dispatch (/api/cron/poll, GITHUB_DISPATCH_TOKEN) has probably stopped."
-            exit 1
-          fi
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - run: node scripts/check-freshness.mjs

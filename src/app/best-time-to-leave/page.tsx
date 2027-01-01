@@ -3,7 +3,19 @@ import Link from "next/link";
 import { heatColor, heatScale, hourLabel } from "@/lib/heat";
 import { PageHeader } from "@/components/PageHeader";
 import { TipJar } from "@/components/TipJar";
-import { HOURS, baseline, fmtDate, loadMeasured, median, type Grid } from "@/lib/measured";
+import {
+  DAY_NAMES,
+  HOURS,
+  baseline,
+  busySpan,
+  fmtDate,
+  loadMeasured,
+  shownSamples,
+  slowestHour,
+  type Busy,
+  type Grid,
+  type Readings,
+} from "@/lib/measured";
 
 export const metadata: Metadata = {
   title: "Best Time to Leave (and Get to) Topsail Island: Measured, Not Guessed",
@@ -31,42 +43,23 @@ function cellsOf(grid: Grid): number[] {
   return out;
 }
 
-function peak(grid: Grid, dow: number, from: number, to: number): { min: number; hod: number } {
-  let best = { min: 0, hod: from };
-  for (let h = from; h <= to; h++) {
-    const c = grid[String(dow)]?.[String(h)];
-    if (c && c.min > best.min) best = { min: c.min, hod: h };
-  }
-  return best;
-}
-
 // "Easy before 10a and after 5p" for one day (or a set of days) and direction:
 // the busy span is the hours more than 3 minutes over the off-peak baseline.
 function crossBy(grid: Grid, days: number[], base: number): string {
-  const busy: number[] = [];
-  let peakMin = 0;
-  let peakHod = 0;
-  for (const h of HOURS) {
-    const vals = days.flatMap((d) => (grid[String(d)]?.[String(h)] ? [grid[String(d)][String(h)].min] : []));
-    if (!vals.length) continue;
-    const m = median(vals);
-    if (m > base + 3) busy.push(h);
-    if (m > peakMin) {
-      peakMin = m;
-      peakHod = h;
-    }
-  }
-  if (!busy.length) return `Easy all day (about ${base} min)`;
-  const first = busy[0];
-  const last = busy[busy.length - 1];
-  return `Easy before ${hourLabel(first)} and after ${hourLabel(last + 1)}. Peak ${peakMin} min at ${hourLabel(peakHod)}`;
+  const b = busySpan(grid, days, base);
+  if (!b) return "Easy all day";
+  return `Easy before ${hourLabel(b.from)} and after ${hourLabel(b.to + 1)}. Peak ${b.min} min at ${hourLabel(b.hod)}`;
 }
+
+const from = (b: Busy) => hourLabel(b.from);
+const until = (b: Busy) => hourLabel(b.to + 1);
 
 const CROSS_BY_ROWS = [
   { label: "Friday", days: [5] },
   { label: "Saturday", days: [6] },
   { label: "Sunday", days: [0] },
-  { label: "Mon to Thu", days: [1, 2, 3, 4] },
+  { label: "Thursday", days: [4] },
+  { label: "Mon to Wed", days: [1, 2, 3] },
 ];
 
 const CARD =
@@ -124,26 +117,37 @@ function HeatTable({ grid, title, subtitle }: { grid: Grid; title: string; subti
 
 export default async function BestTimePage() {
   const measured = await loadMeasured();
-  const out = measured.out;
-  const back = measured.back;
-  const base = baseline(measured);
-  const satIn = peak(back, 6, 9, 12); // Saturday late-morning check-in wave, inbound
-  const satOut = peak(out, 6, 9, 17); // Saturday daytime, outbound
-  const friOut = peak(out, 5, 14, 18); // Friday afternoon, outbound
-  const sunOut = peak(out, 0, 12, 17); // Sunday afternoon, outbound
+  // The advice is about summer, when it matters. Everything else in the log is
+  // flat, and pooling the two would average the summer peaks away.
+  const summer: Readings = measured.seasons?.summer ?? measured;
+  const off = measured.seasons?.off ?? null;
+  const when = measured.seasons?.summer ? "summer " : "";
+  const { out, back } = summer;
+  const base = baseline(summer);
+  const satIn = busySpan(back, [6], base);
+  const satOut = busySpan(out, [6], base);
+  const sunOut = busySpan(out, [0], base);
+  const weekday = slowestHour(summer, [1, 2, 3, 4, 5]);
+  const offBase = off && baseline(off);
+  const offWorst = off && slowestHour(off);
+  const shown = shownSamples(out) + shownSamples(back);
 
   const FAQ = [
     {
       q: "What is the best time to cross the Surf City bridge?",
-      a: `Before 9 in the morning or after 6 in the evening, any day of the week. In our measurements the benchmark crossing usually runs about ${base} minutes in those windows, even on summer Saturdays.`,
+      a: `Before 9 in the morning or after 7 in the evening, any day of the week. In our measurements the benchmark drive usually runs about ${base} minutes in those windows, even on summer Saturdays.`,
     },
     {
       q: "What is the worst time to get to Topsail Island?",
-      a: `Saturday late morning. Between the 10am rental check-out wave and day-trippers heading for the beach, inbound drive times have peaked around ${satIn.min} minutes at ${hourLabel(satIn.hod)}, roughly double a normal crossing.`,
+      a: satIn
+        ? `Saturday around ${hourLabel(satIn.hod)}. On ${when}Saturdays the drive onto the island has typically taken about ${satIn.min} minutes at that hour, against about ${base} on a clear run, and it stays slow from ${from(satIn)} to ${until(satIn)}.`
+        : `No hour stands out in our measurements: the drive onto the island usually runs about ${base} minutes.`,
     },
     {
       q: "When should I leave Topsail Island on check-out day?",
-      a: `Check-outs cluster around 10am on Saturdays, and outbound times stay elevated from 9am until dinner. Leaving before 9am beats the wave; otherwise expect a slower ride until evening.`,
+      a: satOut
+        ? `Leave before ${from(satOut)}. On ${when}Saturdays the drive off the island is slow at times between ${from(satOut)} and ${until(satOut)}, typically reaching about ${satOut.min} minutes around ${hourLabel(satOut.hod)}.`
+        : `Any time works in our measurements: Saturday drives off the island usually run about ${base} minutes.`,
     },
     {
       q: "Does the Surf City bridge still open for boats?",
@@ -151,7 +155,9 @@ export default async function BestTimePage() {
     },
     {
       q: "How long does it take to get onto the island?",
-      a: `Our benchmark route (Surf City to Hampstead, about five miles over the bridge) runs about ${base} minutes with no traffic. Summer weekend peaks have roughly doubled that.`,
+      a: `Our benchmark route (Surf City to Hampstead, about five miles over the bridge) runs about ${base} minutes with no traffic.${
+        satIn ? ` On ${when}Saturdays it typically reaches about ${satIn.min}.` : ""
+      }`,
     },
   ];
 
@@ -166,34 +172,48 @@ export default async function BestTimePage() {
         <h2 className={H2}>The short answer</h2>
         <ul className="mt-3 space-y-2.5 text-[15px] leading-relaxed text-slate-600 dark:text-slate-300">
           <li>
-            <span className="font-medium text-slate-800 dark:text-slate-100">Cross before 9am or after 6pm.</span>{" "}
-            In our readings, early and late crossings usually run about {base} minutes, even on July Saturdays.
+            <span className="font-medium text-slate-800 dark:text-slate-100">Cross before 9am or after 7pm.</span>{" "}
+            In our readings, early and late drives usually run about {base} minutes, even on summer Saturdays.
           </li>
-          <li>
-            <span className="font-medium text-slate-800 dark:text-slate-100">
-              Arriving Saturday? Don&apos;t aim for mid-morning.
-            </span>{" "}
-            Inbound times have peaked at a median of {satIn.min} minutes around {hourLabel(satIn.hod)}, when the
-            check-out wave meets day-trippers heading for the beach. Arrive before 9am, or roll in after 6pm when
-            the island has settled.
-          </li>
-          <li>
-            <span className="font-medium text-slate-800 dark:text-slate-100">
-              Leaving Saturday? Go early or go late.
-            </span>{" "}
-            Outbound stays slow from mid-morning through the afternoon, peaking around {satOut.min} minutes at{" "}
-            {hourLabel(satOut.hod)}.
-          </li>
-          <li>
-            <span className="font-medium text-slate-800 dark:text-slate-100">Friday afternoon is sneaky.</span> The
-            worst weekday window we have measured is Friday around {hourLabel(friOut.hod)}, at {friOut.min} minutes,
-            when weekend arrivals meet local rush hour.
-          </li>
+          {satIn && (
+            <li>
+              <span className="font-medium text-slate-800 dark:text-slate-100">
+                Arriving on a {when}Saturday? Avoid {hourLabel(satIn.hod)}.
+              </span>{" "}
+              Getting onto the island typically takes about {satIn.min} minutes then. It is slow from {from(satIn)} to{" "}
+              {until(satIn)}, so arrive before or after that.
+            </li>
+          )}
+          {satOut && (
+            <li>
+              <span className="font-medium text-slate-800 dark:text-slate-100">
+                Leaving on a {when}Saturday? Go before {from(satOut)}.
+              </span>{" "}
+              The drive off the island typically reaches about {satOut.min} minutes around {hourLabel(satOut.hod)}, and
+              slow spells last until {until(satOut)}.
+            </li>
+          )}
+          {weekday && weekday.min > base + 3 && (
+            <li>
+              <span className="font-medium text-slate-800 dark:text-slate-100">
+                {DAY_NAMES[weekday.dow]} {weekday.hod < 12 ? "morning" : "afternoon"} is sneaky.
+              </span>{" "}
+              The slowest weekday hour we have measured is {DAY_NAMES[weekday.dow]} around {hourLabel(weekday.hod)},{" "}
+              {weekday.dir === "out" ? "leaving" : "heading to"} the island: about {weekday.min} minutes.
+            </li>
+          )}
+          {offBase != null && offWorst && (
+            <li>
+              <span className="font-medium text-slate-800 dark:text-slate-100">Outside summer, go when you like.</span>{" "}
+              From Labor Day on, the drive usually runs about {offBase} minutes, and even the slowest hour is typically{" "}
+              {offWorst.min}.
+            </li>
+          )}
         </ul>
       </section>
 
       <section className="animate-fade-up pt-8" style={{ animationDelay: "60ms" }}>
-        <h2 className={H2}>When to cross, day by day</h2>
+        <h2 className={H2}>When to cross, day by day{when && " in summer"}</h2>
         <div className="mt-4 overflow-x-auto">
           <table className="w-full min-w-[520px] text-left text-sm">
             <thead>
@@ -215,7 +235,8 @@ export default async function BestTimePage() {
           </table>
         </div>
         <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-          Busy means more than 3 minutes over the usual {base}-minute crossing, from the medians below.
+          Slow means more than 3 minutes over the usual {base}-minute drive, from the {when}medians below. Times are the first and
+          last slow hour; some hours in between can be easier.
         </p>
       </section>
 
@@ -223,16 +244,27 @@ export default async function BestTimePage() {
         <h2 className={H2}>What the data says, hour by hour</h2>
         <p className={PROSE}>
           Median minutes on our benchmark route (Surf City to Hampstead, about five miles across the bridge) from
-          live readings taken through the day. Green is a free-flowing crossing; red is roughly double that.
+          live {when}readings taken through the day. Greener is quicker; redder is slower.
         </p>
         <div className="mt-5 space-y-7">
           <HeatTable grid={out} title="Leaving the island" subtitle="Surf City → Hampstead" />
           <HeatTable grid={back} title="Getting to the island" subtitle="Hampstead → Surf City" />
         </div>
         <p className="mt-3 text-xs text-slate-400">
-          Medians of {measured.samples.toLocaleString()} live readings, {fmtDate(measured.firstAt)} to{" "}
-          {fmtDate(measured.lastAt)}. Hover a cell for its reading count. Blank cells: no reading logged yet for that hour.
+          Medians of the {shown.toLocaleString("en-US")} readings taken in these hours, {fmtDate(summer.firstAt)} to{" "}
+          {fmtDate(summer.lastAt)}. Hover a cell for its reading count. Blank cells: no reading logged yet for that hour.
         </p>
+        {off && (
+          <details className="mt-5">
+            <summary className="cursor-pointer text-sm font-medium text-sky-700 dark:text-sky-400">
+              Show the rest of the year
+            </summary>
+            <div className="mt-4 space-y-7">
+              <HeatTable grid={off.out} title="Leaving the island" subtitle="Outside summer" />
+              <HeatTable grid={off.back} title="Getting to the island" subtitle="Outside summer" />
+            </div>
+          </details>
+        )}
       </section>
 
       <section className="animate-fade-up pb-8" style={{ animationDelay: "120ms" }}>
@@ -240,10 +272,14 @@ export default async function BestTimePage() {
         <p className={PROSE}>
           Many Topsail Island vacation rentals run Saturday to Saturday, with morning check-out and afternoon check-in.
           That sends one wave off the island in the morning and another onto it in the afternoon, and in between,
-          summer day-trippers keep the corridor moving slowly in both directions. In our measurements, Saturday
-          crossings stay elevated from about 9am to 6pm either way. It is heavy enough that Surf City and Topsail
-          Beach staff a joint traffic-management program on summer weekends. Sunday afternoon (peaking around{" "}
-          {sunOut.min} minutes at {hourLabel(sunOut.hod)}) catches the weekenders heading home.
+          summer day-trippers keep the corridor moving slowly in both directions. In our measurements, summer Saturday
+          drives stay elevated through most of the day, either way. It is heavy enough that Surf City and Topsail
+          Beach staff a joint traffic-management program on summer weekends. {sunOut && (
+            <>
+              Sunday catches the weekenders heading home, typically reaching about {sunOut.min} minutes around{" "}
+              {hourLabel(sunOut.hod)}.
+            </>
+          )}
         </p>
         <p className={PROSE}>
           The bridge itself is no longer the bottleneck. The old Surf City swing bridge, which stopped traffic on
@@ -256,8 +292,7 @@ export default async function BestTimePage() {
           .
         </p>
         <p className={PROSE}>
-          Holiday weeks amplify everything: expect July 4th and Labor Day Saturdays to run past the numbers above,
-          and check the{" "}
+          Holiday weekends are harder to predict, and we have only measured one summer of them. Check the{" "}
           <Link href="/cams" className="text-sky-700 hover:underline dark:text-sky-400">
             live cameras
           </Link>{" "}
