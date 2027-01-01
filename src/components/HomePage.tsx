@@ -9,6 +9,7 @@ import { Conditions } from "@/components/Conditions";
 import { Heatmap } from "@/components/Heatmap";
 import { RouteMap } from "@/components/RouteMap";
 import { RouteEditor } from "@/components/RouteEditor";
+import { UsualLine } from "@/components/UsualLine";
 import { TripPlanner } from "@/components/TripPlanner";
 import { InstallSheet } from "@/components/InstallSheet";
 import { sharePage } from "@/lib/share";
@@ -423,7 +424,12 @@ export function HomePage({ typical }: { typical: string }) {
           {/* The decision (verdict + next 3 hours) stays in view on desktop while
               the cams and planning tools scroll beside it. */}
           <div className="space-y-5 lg:sticky lg:top-6">
-            <Hero forecast={forecast} conditions={conditions} loading={loading} />
+            <Hero
+              usual={<UsualLine forecast={forecast} conditions={conditions} history={history} quiet={offline} />}
+              forecast={forecast}
+              conditions={conditions}
+              loading={loading}
+            />
             {hasCurve && forecast && (
               <section className={CARD} style={{ animationDelay: "120ms" }}>
                 <div className="mb-1 flex items-center justify-between">

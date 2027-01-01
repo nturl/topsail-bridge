@@ -256,12 +256,16 @@ export default async function BestTimePage() {
           .
         </p>
         <p className={PROSE}>
-          Holiday weeks amplify everything: expect July 4th and Labor Day Saturdays to run past the numbers above,
-          and check the{" "}
+          Holiday weekends are harder to predict, and we have only measured one summer of them. Check the{" "}
           <Link href="/cams" className="text-sky-700 hover:underline dark:text-sky-400">
             live cameras
           </Link>{" "}
           before you commit to a departure time.
+        </p>
+        <p className={PROSE}>
+          <Link href="/holidays" className="inline-flex min-h-11 items-center text-sky-700 hover:underline dark:text-sky-400">
+            See what we logged on past holidays
+          </Link>
         </p>
       </section>
 

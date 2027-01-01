@@ -16,7 +16,7 @@ export type DayContext = { tag: string; note: string; turnover: boolean };
 
 type YMD = { y: number; m: number; d: number; wd: string };
 
-function easternYMD(date: Date): YMD {
+export function easternYMD(date: Date): YMD {
   const p = new Intl.DateTimeFormat("en-US", {
     timeZone: "America/New_York",
     year: "numeric",
@@ -35,15 +35,15 @@ function dowOf(y: number, m: number, d: number): number {
 function serialDay(y: number, m: number, d: number): number {
   return Date.UTC(y, m - 1, d) / 86_400_000;
 }
-function lastMondayOfMay(y: number): number {
+export function lastMondayOfMay(y: number): number {
   for (let d = 31; d >= 25; d--) if (dowOf(y, 5, d) === 1) return d;
   return 25;
 }
-function fourthThursdayOfNovember(y: number): number {
+export function fourthThursdayOfNovember(y: number): number {
   for (let d = 22; d <= 28; d++) if (dowOf(y, 11, d) === 4) return d;
   return 22;
 }
-function firstMondayOfSeptember(y: number): number {
+export function firstMondayOfSeptember(y: number): number {
   for (let d = 1; d <= 7; d++) if (dowOf(y, 9, d) === 1) return d;
   return 1;
 }
